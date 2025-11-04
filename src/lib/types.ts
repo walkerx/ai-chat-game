@@ -1,0 +1,156 @@
+import { z } from 'zod';
+
+// === Core Game Types ===
+
+export interface PlayerState {
+  id: string;
+  name: string;
+  stats: Record<string, number>;
+  inventory: string[];
+  location: string;
+  health: number;
+  maxHealth: number;
+}
+
+export interface NPCState {
+  id: string;
+  name: string;
+  description: string;
+  dialogue: string;
+  relationship?: number;
+}
+
+export interface GameChoice {
+  id?: string;
+  text: string;
+  consequence: string;
+  requires?: Record<string, any>;
+}
+
+export interface GameResponse {
+  description: string;
+  choices: GameChoice[];
+  npcs?: NPCState[];
+  scene: string;
+  status: 'active' | 'completed' | 'failed';
+  message?: string;
+}
+
+export interface GameMessage {
+  id: string;
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+  timestamp: Date;
+  metadata?: Record<string, any>;
+}
+
+// === Template System Types ===
+
+export interface BaseRules {
+  id: string;
+  description: string;
+  rules: string[];
+  coreMechanics: string[];
+}
+
+export interface GenreRules {
+  id: string;
+  name: string;
+  description: string;
+  gameLoop: string;
+  victoryConditions: string[];
+  failureConditions: string[];
+  specialMechanics: string[];
+}
+
+export interface WorldSetting {
+  id: string;
+  name: string;
+  description: string;
+  locations: string[];
+  characters: Omit<NPCState, 'dialogue'>[];
+  themes: string[];
+  atmosphere: string;
+}
+
+export interface InstanceConfig {
+  playerName: string;
+  startingLocation: string;
+  initialStats: Record<string, number>;
+  initialItems: string[];
+  customRules?: string[];
+  narrativeStyle: 'serious' | 'casual' | 'dramatic' | 'humorous';
+}
+
+export interface PromptTemplate {
+  id: string;
+  version: string;
+  layers: {
+    base: BaseRules;
+    genre: GenreRules;
+    world: WorldSetting;
+    instance: InstanceConfig;
+  };
+  responseSchema: z.ZodType<GameResponse>;
+  aiParameters: {
+    model: string;
+    temperature: number;
+    maxTokens: number;
+    topP?: number;
+  };
+}
+
+// === Session Types ===
+
+export interface GameSession {
+  id: string;
+  userId: string;
+  templateId: string;
+  status: 'active' | 'paused' | 'completed' | 'failed';
+  state: {
+    player: PlayerState;
+    npcs: Record<string, NPCState>;
+    world: Record<string, any>;
+    turnCount: number;
+  };
+  history: GameMessage[];
+  metadata: {
+    createdAt: Date;
+    lastActiveAt: Date;
+    tokensUsed: number;
+    totalTurns: number;
+  };
+  aiProvider: 'openai' | 'anthropic';
+}
+
+// === Game Context for AI ===
+
+export interface GameContext {
+  template: PromptTemplate;
+  session: GameSession;
+  currentInput?: string;
+  compressedHistory: GameMessage[];
+}
+
+// === API Types ===
+
+export interface CreateSessionRequest {
+  templateId: string;
+  playerName: string;
+  customSettings?: Partial<InstanceConfig>;
+}
+
+export interface ProcessTurnRequest {
+  sessionId: string;
+  input: string;
+}
+
+export interface SaveGameRequest {
+  sessionId: string;
+  saveName?: string;
+}
+
+export interface ListSessionsRequest {
+  userId: string;
+  status?: 'active' | 'paused' | 'completed';
+}

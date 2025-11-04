@@ -1,0 +1,85 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: #0a0a0a;
+  --foreground: #ededed;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+}
+
+body {
+  color: var(--foreground);
+  background: var(--background);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+}
+
+@layer components {
+  .game-container {
+    @apply max-w-4xl mx-auto p-4 min-h-screen;
+  }
+
+  .game-chat {
+    @apply bg-gray-900/50 backdrop-blur-sm rounded-lg border border-gray-800 p-6 mb-4;
+  }
+
+  .game-message {
+    @apply mb-4 p-4 rounded-lg;
+  }
+
+  .game-message.user {
+    @apply bg-blue-600/20 border border-blue-500/30 ml-12;
+  }
+
+  .game-message.assistant {
+    @apply bg-gray-800 border border-gray-700 mr-12;
+  }
+
+  .game-input {
+    @apply bg-gray-900 border border-gray-700 rounded-lg px-4 py-3 text-white placeholder-gray-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500;
+  }
+
+  .game-button {
+    @apply bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-6 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .game-button.secondary {
+    @apply bg-gray-700 hover:bg-gray-600;
+  }
+
+  .template-card {
+    @apply bg-gray-900 border border-gray-800 rounded-lg p-6 hover:border-blue-500/50 transition-colors cursor-pointer;
+  }
+
+  .template-card:hover {
+    @apply transform -translate-y-1 shadow-xl shadow-blue-500/10;
+  }
+
+  .stat-badge {
+    @apply inline-flex items-center gap-1 px-3 py-1 rounded-full text-sm font-medium;
+  }
+
+  .stat-badge.health {
+    @apply bg-red-500/20 text-red-400 border border-red-500/30;
+  }
+
+  .stat-badge.mana {
+    @apply bg-blue-500/20 text-blue-400 border border-blue-500/30;
+  }
+
+  .choice-button {
+    @apply w-full text-left p-4 bg-gray-800 hover:bg-gray-700 border border-gray-700 hover:border-gray-600 rounded-lg transition-colors;
+  }
+}
