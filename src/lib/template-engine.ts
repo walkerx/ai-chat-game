@@ -1,4 +1,5 @@
 import { GameContext, GameResponse, PromptTemplate, GameMessage } from './types';
+import { logger } from './logger';
 import { z } from 'zod';
 
 /**
@@ -196,14 +197,23 @@ export class PromptTemplateEngine {
         jsonStr = cleaned.substring(firstBrace, lastBrace + 1);
       }
 
-      console.log('原始响应:', response);
-      console.log('清理后JSON:', jsonStr);
+      logger.debug({
+        msg: 'AI response before parsing',
+        action: 'validateResponse',
+        rawResponse: response,
+        cleanedJson: jsonStr,
+      });
 
       const parsed = JSON.parse(jsonStr);
       return schema.parse(parsed);
     } catch (error) {
-      console.error('AI响应验证失败:', error);
-      console.error('原始响应内容:', response);
+      logger.error({
+        msg: 'AI response validation failed',
+        action: 'validateResponse',
+        error: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+        originalResponse: response,
+      });
 
       // 如果解析失败，创建一个fallback响应
       throw new ResponseValidationError(

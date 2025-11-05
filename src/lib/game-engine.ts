@@ -1,5 +1,6 @@
 import { PromptTemplateEngine } from './template-engine';
 import { AIProviderFactory } from './ai-providers/factory';
+import { logger, createChildLogger } from './logger';
 import {
   GameContext,
   GameSession,
@@ -20,7 +21,11 @@ export class GameEngine {
   constructor() {
     this.templateEngine = new PromptTemplateEngine();
     this.sessionStore = new Map();
-    console.log('GameEngine constructor called, sessionStore size:', this.sessionStore.size);
+    logger.info({
+      msg: 'GameEngine initialized',
+      action: 'constructor',
+      sessionStoreSize: this.sessionStore.size,
+    });
   }
 
   /**
@@ -52,7 +57,14 @@ export class GameEngine {
     }, {} as Record<string, any>);
 
     const sessionId = `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-    console.log('创建会话:', sessionId, '玩家:', playerName);
+    logger.info({
+      msg: 'Creating session',
+      action: 'createSession',
+      sessionId,
+      playerName,
+      userId,
+      templateId: template.id,
+    });
 
     const session: GameSession = {
       id: sessionId,
@@ -77,22 +89,41 @@ export class GameEngine {
 
     // 存储会话
     this.sessionStore.set(session.id, session);
-    console.log('会话已保存，当前sessionStore大小:', this.sessionStore.size);
-    console.log('所有会话ID:', Array.from(this.sessionStore.keys()));
+    logger.debug({
+      msg: 'Session saved',
+      action: 'saveSession',
+      sessionId: session.id,
+      sessionStoreSize: this.sessionStore.size,
+      allSessionIds: Array.from(this.sessionStore.keys()),
+    });
 
     // 异步初始化游戏 - 不阻塞session创建
     // 使用setTimeout在后台生成第一个场景
     setTimeout(async () => {
       try {
-        console.log('后台生成初始场景...', session.id);
+        logger.info({
+          msg: 'Background initializing scene',
+          action: 'initializeScene',
+          sessionId: session.id,
+        });
         const initialResponse = await this.processTurnInternal(
           session,
           undefined
         );
-        console.log('初始场景生成成功');
+        logger.info({
+          msg: 'Initial scene generated successfully',
+          action: 'sceneInitialized',
+          sessionId: session.id,
+        });
         this.addMessageToHistory(session, 'assistant', initialResponse.description);
       } catch (error) {
-        console.error('AI初始化失败:', error);
+        logger.error({
+          msg: 'AI initialization failed',
+          action: 'initializeSceneFailed',
+          sessionId: session.id,
+          error: error instanceof Error ? error.message : 'Unknown error',
+          stack: error instanceof Error ? error.stack : undefined,
+        });
         this.addMessageToHistory(session, 'assistant', '欢迎来到游戏！请输入您的行动。');
       }
     }, 100);
@@ -129,7 +160,13 @@ export class GameEngine {
 
       return response;
     } catch (error) {
-      console.error('处理回合失败:', error);
+      logger.error({
+        msg: 'Turn processing failed',
+        action: 'processTurnFailed',
+        sessionId,
+        error: error instanceof Error ? error.message : 'Unknown error',
+        stack: error instanceof Error ? error.stack : undefined,
+      });
       throw error;
     }
   }
@@ -199,12 +236,20 @@ export class GameEngine {
    * 获取会话
    */
   getSession(sessionId: string): GameSession | undefined {
-    console.log('尝试获取会话:', sessionId);
-    console.log('当前sessionStore大小:', this.sessionStore.size);
-    console.log('所有会话ID:', Array.from(this.sessionStore.keys()));
+    logger.debug({
+      msg: 'Attempting to get session',
+      action: 'getSession',
+      sessionId,
+      sessionStoreSize: this.sessionStore.size,
+      allSessionIds: Array.from(this.sessionStore.keys()),
+    });
     const session = this.sessionStore.get(sessionId);
     if (!session) {
-      console.log('未找到会话:', sessionId);
+      logger.debug({
+        msg: 'Session not found',
+        action: 'sessionNotFound',
+        sessionId,
+      });
     }
     return session;
   }
@@ -228,7 +273,11 @@ export class GameEngine {
     }
 
     // TODO: 实现持久化到数据库
-    console.log('保存会话:', sessionId);
+    logger.info({
+      msg: 'Saving session to persistent storage',
+      action: 'saveSession',
+      sessionId,
+    });
   }
 
   /**
@@ -236,7 +285,11 @@ export class GameEngine {
    */
   async loadSession(sessionId: string): Promise<GameSession | null> {
     // TODO: 从数据库加载
-    console.log('加载会话:', sessionId);
+    logger.info({
+      msg: 'Loading session from persistent storage',
+      action: 'loadSession',
+      sessionId,
+    });
     return null;
   }
 
@@ -290,7 +343,11 @@ export class GameEngine {
    */
   async shutdown(): Promise<void> {
     // TODO: 保存所有活跃会话
-    console.log('关闭游戏引擎，保存会话...');
+    logger.info({
+      msg: 'Shutting down game engine, clearing sessions',
+      action: 'shutdown',
+      sessionCount: this.sessionStore.size,
+    });
     this.sessionStore.clear();
   }
 
@@ -311,10 +368,17 @@ export function getGameEngine(): GameEngine {
   if (!globalThis[GLOBAL_GAME_ENGINE_KEY]) {
     // @ts-ignore - globalThis类型扩展
     globalThis[GLOBAL_GAME_ENGINE_KEY] = new GameEngine();
-    console.log('创建新的GameEngine实例并存储到globalThis');
+    logger.info({
+      msg: 'Created new GameEngine instance and stored in globalThis',
+      action: 'createEngineInstance',
+    });
   }
   // @ts-ignore - globalThis类型扩展
   const instance = globalThis[GLOBAL_GAME_ENGINE_KEY] as GameEngine;
-  console.log('获取GameEngine实例，当前session数量:', instance.getAllSessionIds().length);
+  logger.debug({
+    msg: 'Retrieved GameEngine instance',
+    action: 'getEngineInstance',
+    sessionCount: instance.getAllSessionIds().length,
+  });
   return instance;
 }
