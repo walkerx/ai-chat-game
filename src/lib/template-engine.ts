@@ -1,6 +1,6 @@
 import { GameContext, GameResponse, PromptTemplate, GameMessage } from './types';
 import { logger } from './logger';
-import { NunjucksTemplateEngine } from './handlebars-engine';
+import { NunjucksTemplateEngine } from './nunjucks-engine';
 import { z } from 'zod';
 import { TEMPLATE_ENGINE } from './constants';
 
