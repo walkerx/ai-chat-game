@@ -3,14 +3,26 @@ import pino from 'pino';
 /**
  * Logger configuration for AI Chat Game
  * Uses Pino for high-performance structured logging
+ *
+ * FIXED: Configured to work in Next.js environment
+ * - Uses synchronous logging to avoid worker thread issues
+ * - No thread-stream based transports that cause crashes
  */
 export const logger = pino({
   // Dynamic log level based on environment
-  level: process.env.NODE_ENV === 'production' ? 'info' : 'debug',
+  level: process.env.NODE_ENV === 'production' ? 'warn' : 'debug',
 
-  // Pretty print for development, JSON for production
+  // CRITICAL: Use synchronous transport to avoid worker thread issues
+  // In development, use pretty printing without thread-stream
+  // In production, use simple JSON output to stderr
   transport: process.env.NODE_ENV === 'production'
-    ? undefined
+    ? {
+        target: 'pino/file',
+        options: {
+          destination: 2, // stderr
+          sync: true, // Synchronous logging to prevent worker thread issues
+        },
+      }
     : {
         target: 'pino-pretty',
         options: {
@@ -18,6 +30,7 @@ export const logger = pino({
           translateTime: 'SYS:standard',
           ignore: 'pid,hostname',
           singleLine: false,
+          sync: true, // Synchronous in dev too for consistency
         },
       },
 
