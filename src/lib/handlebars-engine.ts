@@ -36,7 +36,7 @@ export class NunjucksTemplateEngine {
   }
 
   /**
-   * Register custom filters (similar to Handlebars helpers)
+   * Register custom filters (business logic)
    */
   private registerFilters(): void {
     // Format number

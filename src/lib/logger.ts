@@ -2,37 +2,18 @@ import pino from 'pino';
 
 /**
  * Logger configuration for AI Chat Game
- * Uses Pino for high-performance structured logging
+ * Simplified to avoid worker thread issues with pino-pretty
  *
- * FIXED: Configured to work in Next.js environment
- * - Uses synchronous logging to avoid worker thread issues
- * - No thread-stream based transports that cause crashes
+ * FIXED: No transport configuration to prevent worker thread errors
+ * - Direct stderr output to avoid thread-stream issues
+ * - Simple, reliable logging
  */
 export const logger = pino({
   // Dynamic log level based on environment
-  level: process.env.NODE_ENV === 'production' ? 'warn' : 'debug',
+  level: process.env.NODE_ENV === 'production' ? 'warn' : 'info',
 
-  // CRITICAL: Use synchronous transport to avoid worker thread issues
-  // In development, use pretty printing without thread-stream
-  // In production, use simple JSON output to stderr
-  transport: process.env.NODE_ENV === 'production'
-    ? {
-        target: 'pino/file',
-        options: {
-          destination: 2, // stderr
-          sync: true, // Synchronous logging to prevent worker thread issues
-        },
-      }
-    : {
-        target: 'pino-pretty',
-        options: {
-          colorize: true,
-          translateTime: 'SYS:standard',
-          ignore: 'pid,hostname',
-          singleLine: false,
-          sync: true, // Synchronous in dev too for consistency
-        },
-      },
+  // NO TRANSPORT - Write directly to stderr to avoid worker thread issues
+  // This prevents "Error: the worker has exited" errors
 
   // Remove sensitive information from logs
   redact: {
@@ -62,11 +43,47 @@ export const logger = pino({
 
   // Enable formatters for better readability
   formatters: {
-    level(label) {
+    level(label: string) {
       return { level: label };
     },
   },
 });
+
+// Safe logger wrapper to catch worker thread errors
+export const safeLog = {
+  debug: (obj: object | string, msg?: string) => {
+    try {
+      if (msg) logger.debug(obj as any, msg);
+      else logger.debug(obj);
+    } catch (err) {
+      if (!(err as Error).message?.includes('worker')) throw err;
+    }
+  },
+  info: (obj: object | string, msg?: string) => {
+    try {
+      if (msg) logger.info(obj as any, msg);
+      else logger.info(obj);
+    } catch (err) {
+      if (!(err as Error).message?.includes('worker')) throw err;
+    }
+  },
+  warn: (obj: object | string, msg?: string) => {
+    try {
+      if (msg) logger.warn(obj as any, msg);
+      else logger.warn(obj);
+    } catch (err) {
+      if (!(err as Error).message?.includes('worker')) throw err;
+    }
+  },
+  error: (obj: object | string, msg?: string) => {
+    try {
+      if (msg) logger.error(obj as any, msg);
+      else logger.error(obj);
+    } catch (err) {
+      if (!(err as Error).message?.includes('worker')) throw err;
+    }
+  },
+};
 
 // Create a child logger with additional context
 export const createChildLogger = (context: Record<string, any>) => {
