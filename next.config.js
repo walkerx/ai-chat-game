@@ -1,70 +1,159 @@
-/** @type {import('next').NextConfig} */
+/**
+ * Next.js Configuration for AI Chat Game
+ *
+ * This configuration handles:
+ * - Client-side exclusion of server-only native modules (fsevents, chokidar, nunjucks)
+ * - Development and production optimizations
+ * - Static asset handling
+ *
+ * @type {import('next').NextConfig}
+ */
 const path = require('path');
 const webpack = require('webpack');
 
+/**
+ * Constants for webpack configuration
+ * Centralized to improve maintainability and reduce magic numbers
+ */
+const WEBPACK_CONSTANTS = {
+  // Native modules that should be excluded from client bundle
+  EXCLUDED_MODULES: {
+    NUNJUCKS: 'nunjucks',
+    CHOKIDAR: 'chokidar',
+    FSEVENTS: 'fsevents',
+  },
+
+  // Warning patterns to suppress (prevention of noisy build logs)
+  IGNORE_WARNINGS: {
+    fsevents: /fsevents/,
+    chokidar: /chokidar/,
+    nunjucks: /nunjucks/,
+    requireExtensions: /require\.extensions/,
+  },
+
+  // Node.js polyfills to disable for client bundle
+  NODE_POLYFILLS: {
+    fs: false,
+    path: false,
+    os: false,
+    fsevents: false,
+  },
+};
+
+/**
+ * Webpack configuration customizer
+ * Handles client-server bundle differences for optimal performance
+ *
+ * @param {webpack.Configuration} config - Next.js webpack config
+ * @param {{ isServer: boolean }} context - Build context
+ * @returns {webpack.Configuration} Modified webpack config
+ */
+function webpackConfigurator(config, { isServer }) {
+  // Phase 1: Apply IgnorePlugin for server-only native modules
+  // This prevents webpack from trying to bundle platform-specific modules
+  applyIgnorePlugins(config);
+
+  // Phase 2: Client-side specific configuration
+  // Only applies to client bundle, not server-side rendering
+  if (!isServer) {
+    configureClientBundle(config);
+  }
+
+  return config;
+}
+
+/**
+ * Apply IgnorePlugin to exclude server-only native modules
+ * Ignored modules won't be resolved or bundled, preventing build errors
+ *
+ * @param {webpack.Configuration} config
+ */
+function applyIgnorePlugins(config) {
+  const { EXCLUDED_MODULES } = WEBPACK_CONSTANTS;
+
+  config.plugins.push(
+    new webpack.IgnorePlugin({
+      resourceRegExp: new RegExp(`^${EXCLUDED_MODULES.FSEVENTS}$`),
+    })
+  );
+
+  config.plugins.push(
+    new webpack.IgnorePlugin({
+      resourceRegExp: new RegExp(`^${EXCLUDED_MODULES.CHOKIDAR}$`),
+    })
+  );
+
+  // Note: nunjucks is handled via alias below for client bundle
+  // This IgnorePlugin approach prevents even attempting to resolve these modules
+}
+
+/**
+ * Configure client-side bundle specific settings
+ * Replaces problematic imports with empty stubs and disables node polyfills
+ *
+ * @param {webpack.Configuration} config
+ */
+function configureClientBundle(config) {
+  const { EXCLUDED_MODULES, NODE_POLYFILLS, IGNORE_WARNINGS } = WEBPACK_CONSTANTS;
+
+  // Create absolute path to empty stub module
+  const emptyStubPath = path.resolve(__dirname, 'empty-stub.js');
+
+  // Replace problematic module imports with empty stubs
+  // This ensures client bundle doesn't include any server-only dependencies
+  config.resolve.alias = {
+    ...config.resolve.alias,
+    [EXCLUDED_MODULES.NUNJUCKS]: emptyStubPath,
+    [EXCLUDED_MODULES.CHOKIDAR]: emptyStubPath,
+    [EXCLUDED_MODULES.FSEVENTS]: emptyStubPath,
+  };
+
+  // Disable Node.js polyfills that are not available in browser
+  // This reduces bundle size and prevents runtime errors
+  config.resolve.fallback = {
+    ...config.resolve.fallback,
+    ...NODE_POLYFILLS,
+  };
+
+  // Suppress warnings about ignored modules
+  // Prevents build logs from being cluttered with expected warnings
+  config.ignoreWarnings = [
+    ...(config.ignoreWarnings || []),
+    { module: IGNORE_WARNINGS.fsevents },
+    { module: IGNORE_WARNINGS.chokidar },
+    { module: IGNORE_WARNINGS.nunjucks },
+    { message: IGNORE_WARNINGS.requireExtensions },
+  ];
+}
+
+/**
+ * Main Next.js configuration object
+ * Defines build behavior and optimizations
+ */
 const nextConfig = {
+  // Enable React's strict mode for catching common mistakes
+  // Catches issues like using state incorrectly and warns about deprecated APIs
   reactStrictMode: true,
+
+  // Enable SWC minification for smaller bundle sizes
+  // SWC is faster than Terser and provides equivalent or better compression
   swcMinify: true,
+
+  // Image optimization configuration
+  // Allows images from specified domains for optimization
   images: {
     domains: ['avatars.githubusercontent.com'],
   },
+
+  // Experimental features (commented out - ready for future use)
+  // Uncomment and configure as needed for new Next.js features
   // experimental: {
   //   serverActions: true,
   // },
-  webpack: (config, { isServer }) => {
-    // Apply IgnorePlugin to ALL webpack builds
-    // Server-side code runs in Node.js directly, so this won't affect API routes
-    config.plugins.push(
-      new webpack.IgnorePlugin({
-        resourceRegExp: /^fsevents$/,
-      })
-    );
 
-    config.plugins.push(
-      new webpack.IgnorePlugin({
-        resourceRegExp: /^chokidar$/,
-      })
-    );
+  // Webpack customization
+  // Handle server-client bundle differences
+  webpack: webpackConfigurator,
+};
 
-    // Only for client-side builds
-    if (!isServer) {
-      // Alias problematic modules to empty stubs for client bundle
-      config.resolve.alias = {
-        ...config.resolve.alias,
-        'nunjucks': path.resolve(__dirname, 'empty-stub.js'),
-        'chokidar': path.resolve(__dirname, 'empty-stub.js'),
-        'fsevents': path.resolve(__dirname, 'empty-stub.js'),
-      };
-
-      // Set node-specific fallbacks to false
-      config.resolve.fallback = {
-        ...config.resolve.fallback,
-        fs: false,
-        path: false,
-        os: false,
-        fsevents: false,
-      };
-
-      // Suppress warnings
-      config.ignoreWarnings = [
-        ...(config.ignoreWarnings || []),
-        {
-          module: /fsevents/,
-        },
-        {
-          module: /chokidar/,
-        },
-        {
-          module: /nunjucks/,
-        },
-        {
-          message: /require\.extensions/,
-        },
-      ];
-    }
-
-    return config;
-  },
-}
-
-module.exports = nextConfig
+module.exports = nextConfig;

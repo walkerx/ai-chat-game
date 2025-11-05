@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { GameMessage, GameResponse } from '@/lib/types';
 
 interface GameChatProps {
@@ -27,7 +27,7 @@ export function GameChat({ sessionId, playerName, onBack }: GameChatProps) {
     scrollToBottom();
   }, [messages]);
 
-  const loadSession = async () => {
+  const loadSession = useCallback(async () => {
     console.log('开始加载会话:', sessionId);
     try {
       const response = await fetch(`/api/game/session/${sessionId}`);
@@ -44,12 +44,11 @@ export function GameChat({ sessionId, playerName, onBack }: GameChatProps) {
     } catch (err) {
       console.error('Failed to load session:', err);
     }
-  };
+  }, [sessionId]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     loadSession();
-  }, [sessionId]);
+  }, [loadSession]);
 
   const handleSendMessage = async () => {
     if (!currentInput.trim() || isLoading) return;

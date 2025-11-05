@@ -2,18 +2,17 @@ import pino from 'pino';
 
 /**
  * Logger configuration for AI Chat Game
- * Simplified to avoid worker thread issues with pino-pretty
- *
- * FIXED: No transport configuration to prevent worker thread errors
- * - Direct stderr output to avoid thread-stream issues
- * - Simple, reliable logging
+ * Simplified high-performance logging without pino-pretty
+ * 
+ * Features:
+ * - Direct stderr output for maximum performance
+ * - No worker thread dependencies
+ * - Automatic sensitive information filtering
+ * - Environment-based log levels
  */
 export const logger = pino({
   // Dynamic log level based on environment
   level: process.env.NODE_ENV === 'production' ? 'warn' : 'info',
-
-  // NO TRANSPORT - Write directly to stderr to avoid worker thread issues
-  // This prevents "Error: the worker has exited" errors
 
   // Remove sensitive information from logs
   redact: {
@@ -48,42 +47,6 @@ export const logger = pino({
     },
   },
 });
-
-// Safe logger wrapper to catch worker thread errors
-export const safeLog = {
-  debug: (obj: object | string, msg?: string) => {
-    try {
-      if (msg) logger.debug(obj as any, msg);
-      else logger.debug(obj);
-    } catch (err) {
-      if (!(err as Error).message?.includes('worker')) throw err;
-    }
-  },
-  info: (obj: object | string, msg?: string) => {
-    try {
-      if (msg) logger.info(obj as any, msg);
-      else logger.info(obj);
-    } catch (err) {
-      if (!(err as Error).message?.includes('worker')) throw err;
-    }
-  },
-  warn: (obj: object | string, msg?: string) => {
-    try {
-      if (msg) logger.warn(obj as any, msg);
-      else logger.warn(obj);
-    } catch (err) {
-      if (!(err as Error).message?.includes('worker')) throw err;
-    }
-  },
-  error: (obj: object | string, msg?: string) => {
-    try {
-      if (msg) logger.error(obj as any, msg);
-      else logger.error(obj);
-    } catch (err) {
-      if (!(err as Error).message?.includes('worker')) throw err;
-    }
-  },
-};
 
 // Create a child logger with additional context
 export const createChildLogger = (context: Record<string, any>) => {
