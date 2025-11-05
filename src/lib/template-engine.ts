@@ -1,66 +1,65 @@
 import { GameContext, GameResponse, PromptTemplate, GameMessage } from './types';
 import { logger } from './logger';
-import { HandlebarsTemplateEngine } from './handlebars-engine';
+import { NunjucksTemplateEngine } from './handlebars-engine';
 import { z } from 'zod';
+import { TEMPLATE_ENGINE } from './constants';
 
 /**
  * 提示词模板引擎 - 核心组件
  * 负责组装提示词、压缩上下文、调用AI
  *
- * 优化版本：使用 Handlebars 模板引擎 (借鉴 SillyTavern)
+ * 优化版本：使用 Nunjucks 模板引擎 (Next.js 兼容)
  */
 export class PromptTemplateEngine {
-  private readonly MAX_CONTEXT_TOKENS = 12000; // GPT-4 上下文窗口
-  private readonly KEEP_RECENT_TURNS = 10; // 保留最近N回合完整历史
-  private readonly handlebarsEngine: HandlebarsTemplateEngine;
+  private readonly MAX_CONTEXT_TOKENS = TEMPLATE_ENGINE.MAX_CONTEXT_TOKENS;
+  private readonly KEEP_RECENT_TURNS = TEMPLATE_ENGINE.KEEP_RECENT_TURNS;
+  private readonly nunjucksEngine: NunjucksTemplateEngine;
 
   constructor() {
-    // 使用 Handlebars 引擎替代字符串拼接
-    this.handlebarsEngine = new HandlebarsTemplateEngine();
+    this.nunjucksEngine = new NunjucksTemplateEngine();
     logger.info({
-      msg: 'PromptTemplateEngine initialized with Handlebars',
+      msg: 'PromptTemplateEngine initialized with Nunjucks',
       action: 'constructor',
-      engine: 'handlebars',
+      engine: 'nunjucks',
     });
   }
 
   /**
-   * 组装完整的提示词 (使用 Handlebars)
+   * 组装完整的提示词 (使用 Nunjucks)
    */
   composePrompt(context: GameContext): string {
-    // 委托给 Handlebars 引擎处理
-    return this.handlebarsEngine.composePrompt(context);
+    return this.nunjucksEngine.composePrompt(context);
   }
 
   /**
-   * 验证AI返回的响应 (使用 Handlebars 引擎)
+   * 验证AI返回的响应 (使用 Nunjucks 引擎)
    */
   validateResponse(
     response: string,
     schema: z.ZodType<GameResponse>
   ): GameResponse {
-    return this.handlebarsEngine.validateResponse(response, schema);
+    return this.nunjucksEngine.validateResponse(response, schema);
   }
 
   /**
    * 估算token数量 (粗略估算)
    */
   estimateTokens(text: string): number {
-    return this.handlebarsEngine.estimateTokens(text);
+    return this.nunjucksEngine.estimateTokens(text);
   }
 
   /**
-   * 获取 Handlebars 引擎缓存统计
+   * 获取 Nunjucks 引擎缓存统计
    */
   getCacheStats(): { size: number; maxSize: number } {
-    return this.handlebarsEngine.getCacheStats();
+    return this.nunjucksEngine.getCacheStats();
   }
 
   /**
    * 清空缓存
    */
   clearCache(): void {
-    this.handlebarsEngine.clearCache();
+    this.nunjucksEngine.clearCache();
   }
 }
 

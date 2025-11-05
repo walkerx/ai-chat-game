@@ -1,4 +1,5 @@
 import { GameSession, GameMessage } from './types';
+import { GAME, SESSION } from './constants';
 
 /**
  * 游戏状态管理器
@@ -12,7 +13,7 @@ export class GameStateManager {
    */
   createSnapshot(session: GameSession, saveName?: string): string {
     const snapshot: GameSnapshot = {
-      id: `snapshot_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      id: `${SESSION.SNAPSHOT_PREFIX}${Date.now()}_${Math.random().toString(36).substring(2, 2 + SESSION.SNAPSHOT_ID_LENGTH)}`,
       sessionId: session.id,
       saveName: saveName || `自动保存 ${new Date().toLocaleString()}`,
       timestamp: new Date(),
@@ -62,7 +63,7 @@ export class GameStateManager {
    */
   compressHistory(
     history: GameMessage[],
-    maxTokens: number = 8000
+    maxTokens: number = GAME.COMPRESSION_MAX_TOKENS
   ): { compressed: GameMessage[]; summary: string } {
     // 估算当前历史token数
     const estimatedTokens = this.estimateTokens(history);
@@ -72,7 +73,7 @@ export class GameStateManager {
     }
 
     // 策略：保留最近N回合 + 压缩旧历史
-    const keepRecent = 10; // 保留最近10回合
+    const keepRecent = GAME.HISTORY_KEEP_RECENT;
     const recent = history.slice(-keepRecent);
     const older = history.slice(0, -keepRecent);
 
@@ -105,8 +106,8 @@ export class GameStateManager {
     // 当前：简单提取关键事件
     const events = messages
       .filter(msg => msg.role !== 'system')
-      .slice(-5)
-      .map(msg => msg.content.substring(0, 100))
+      .slice(-5) // Keep last 5 messages for summary
+      .map(msg => msg.content.substring(0, GAME.SUBSTRING_PREVIEW_LENGTH))
       .join('; ');
 
     return events || '无重要事件';
@@ -134,7 +135,7 @@ export class GameStateManager {
 
     const branchSnapshot: GameSnapshot = {
       ...baseSnapshot,
-      id: `branch_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+      id: `${SESSION.BRANCH_PREFIX}${Date.now()}_${Math.random().toString(36).substr(2, SESSION.BRANCH_ID_LENGTH)}`,
       saveName: `分支: ${branchName}`,
       timestamp: new Date(),
       branchFrom: baseSnapshotId,

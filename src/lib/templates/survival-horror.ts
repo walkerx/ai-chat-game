@@ -1,13 +1,14 @@
 import { z } from 'zod';
 import { PromptTemplate } from '../types';
+import { GAME, SESSION, AI } from '../constants';
 
 const SurvivalHorrorResponse = z.object({
-  description: z.string().min(50).max(500),
+  description: z.string().min(GAME.DESCRIPTION_MIN_LENGTH).max(GAME.DESCRIPTION_MAX_LENGTH),
   choices: z.array(z.object({
     text: z.string().min(1),
     consequence: z.string().min(1),
     requires: z.record(z.any()).optional(),
-  })).min(2).max(4).transform(choices => choices.map(c => ({ ...c, id: Math.random().toString(36).substr(2, 9) }))),
+  })).min(GAME.CHOICES_MIN_COUNT).max(GAME.CHOICES_MAX_COUNT).transform(choices => choices.map(c => ({ ...c, id: Math.random().toString(36).substring(2, 2 + SESSION.SESSION_ID_LENGTH) }))),
   scene: z.string(),
   status: z.enum(['active', 'completed', 'failed']),
   message: z.string().optional(),
@@ -96,9 +97,9 @@ export const survivalHorrorTemplate: PromptTemplate = {
       playerName: '幸存者',
       startingLocation: '入口大厅',
       initialStats: {
-        health: 100,
-        sanity: 80,
-        stamina: 100,
+        health: GAME.DEFAULT_HEALTH,
+        sanity: GAME.DEFAULT_SANITY,
+        stamina: GAME.DEFAULT_STAMINA,
         fear: 0,
       },
       initialItems: ['手电筒', '钥匙卡', '绷带'],
@@ -108,8 +109,8 @@ export const survivalHorrorTemplate: PromptTemplate = {
   responseSchema: SurvivalHorrorResponse,
   aiParameters: {
     model: 'deepseek-v3-1-250821',
-    temperature: 0.9,
-    maxTokens: 800,
-    topP: 0.95,
+    temperature: 0.9, // Keep horror-specific temperature
+    maxTokens: AI.DEFAULT_MAX_TOKENS,
+    topP: AI.DEFAULT_TOP_P,
   },
 };

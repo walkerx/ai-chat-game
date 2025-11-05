@@ -1,5 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { BaseAIProvider, ChatRequest, ChatResponse, StreamChunk } from './base';
+import { AI } from '../constants';
 
 export class AnthropicProvider extends BaseAIProvider {
   id = 'anthropic';
@@ -37,7 +38,7 @@ export class AnthropicProvider extends BaseAIProvider {
           content: msg.content as string,
         })),
         temperature: request.temperature ?? 0.7,
-        max_tokens: request.maxTokens ?? 1000,
+        max_tokens: request.maxTokens ?? AI.ALTERNATIVE_MAX_TOKENS,
       });
 
       const content = response.content[0];

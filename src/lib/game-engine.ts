@@ -8,6 +8,7 @@ import {
   GameResponse,
   PromptTemplate,
 } from './types';
+import { GAME, SESSION, LOGGING } from './constants';
 
 /**
  * 游戏引擎核心类
@@ -43,8 +44,8 @@ export class GameEngine {
       stats: template.layers.instance.initialStats,
       inventory: template.layers.instance.initialItems,
       location: template.layers.instance.startingLocation,
-      health: 100,
-      maxHealth: 100,
+      health: GAME.DEFAULT_HEALTH,
+      maxHealth: GAME.DEFAULT_HEALTH,
     };
 
     // 初始化NPC
@@ -56,7 +57,7 @@ export class GameEngine {
       return acc;
     }, {} as Record<string, any>);
 
-    const sessionId = `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    const sessionId = `${SESSION.TIMESTAMP_PREFIX}${Date.now()}_${Math.random().toString(36).substring(2, 2 + SESSION.SESSION_ID_LENGTH)}`;
     logger.info({
       msg: 'Creating session',
       action: 'createSession',
@@ -126,7 +127,7 @@ export class GameEngine {
         });
         this.addMessageToHistory(session, 'assistant', '欢迎来到游戏！请输入您的行动。');
       }
-    }, 100);
+    }, LOGGING.DEFAULT_DELAY);
 
     return session;
   }
@@ -309,7 +310,7 @@ export class GameEngine {
     content: string
   ): void {
     const message: GameMessage = {
-      id: `msg_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
+      id: `${SESSION.MESSAGE_PREFIX}${Date.now()}_${Math.random().toString(36).substr(2, SESSION.MESSAGE_ID_LENGTH)}`,
       role,
       content,
       timestamp: new Date(),
@@ -326,7 +327,7 @@ export class GameEngine {
     // 当前：返回最近10条非系统消息
     return history
       .filter(msg => msg.role !== 'system')
-      .slice(-10);
+      .slice(-GAME.HISTORY_KEEP_RECENT);
   }
 
   /**

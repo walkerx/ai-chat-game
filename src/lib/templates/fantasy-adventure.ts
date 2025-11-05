@@ -1,14 +1,15 @@
 import { z } from 'zod';
 import { PromptTemplate } from '../types';
+import { GAME, SESSION, AI } from '../constants';
 
 // 响应数据验证Schema
 const FantasyAdventureResponse = z.object({
-  description: z.string().min(50).max(500),
+  description: z.string().min(GAME.DESCRIPTION_MIN_LENGTH).max(GAME.DESCRIPTION_MAX_LENGTH),
   choices: z.array(z.object({
     text: z.string().min(1),
     consequence: z.string().min(1),
     requires: z.record(z.any()).optional(),
-  })).min(2).max(4).transform(choices => choices.map(c => ({ ...c, id: Math.random().toString(36).substr(2, 9) }))),
+  })).min(GAME.CHOICES_MIN_COUNT).max(GAME.CHOICES_MAX_COUNT).transform(choices => choices.map(c => ({ ...c, id: Math.random().toString(36).substring(2, 2 + SESSION.SESSION_ID_LENGTH) }))),
   scene: z.string(),
   status: z.enum(['active', 'completed', 'failed']),
   message: z.string().optional(),
@@ -97,12 +98,12 @@ export const fantasyAdventureTemplate: PromptTemplate = {
       playerName: '冒险者',
       startingLocation: '新手村',
       initialStats: {
-        strength: 10,
-        agility: 10,
-        intelligence: 10,
-        charisma: 10,
-        health: 100,
-        mana: 50,
+        strength: GAME.DEFAULT_STRENGTH,
+        agility: GAME.DEFAULT_AGILITY,
+        intelligence: GAME.DEFAULT_INTELLIGENCE,
+        charisma: GAME.DEFAULT_CHARISMA,
+        health: GAME.DEFAULT_HEALTH,
+        mana: GAME.DEFAULT_MANA,
       },
       initialItems: ['新手长剑', '基础法杖', '治疗药水'],
       narrativeStyle: 'dramatic',
@@ -111,8 +112,8 @@ export const fantasyAdventureTemplate: PromptTemplate = {
   responseSchema: FantasyAdventureResponse,
   aiParameters: {
     model: 'deepseek-v3-1-250821',
-    temperature: 0.8,
-    maxTokens: 800,
-    topP: 0.9,
+    temperature: AI.DEFAULT_TEMPERATURE,
+    maxTokens: AI.DEFAULT_MAX_TOKENS,
+    topP: AI.DEFAULT_TOP_P,
   },
 };
