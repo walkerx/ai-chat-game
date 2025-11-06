@@ -1,0 +1,62 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Game Genre Schema",
+  "description": "游戏类型数据结构的 JSON Schema",
+  "type": "object",
+  "required": ["name", "gameLoop"],
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "游戏类型名称"
+    },
+    "gameLoop": {
+      "type": "string",
+      "description": "游戏循环描述"
+    },
+    "victoryConditions": {
+      "type": "array",
+      "description": "胜利条件列表",
+      "items": {
+        "type": "string"
+      }
+    },
+    "failureConditions": {
+      "type": "array",
+      "description": "失败条件列表",
+      "items": {
+        "type": "string"
+      }
+    },
+    "specialMechanics": {
+      "type": "array",
+      "description": "特殊机制列表",
+      "items": {
+        "type": "string"
+      }
+    },
+    "tone": {
+      "type": "string",
+      "description": "游戏基调"
+    },
+    "pacing": {
+      "type": "string",
+      "description": "游戏节奏"
+    },
+    "complexity": {
+      "type": "string",
+      "enum": ["简单", "中等", "复杂"],
+      "description": "游戏复杂度"
+    },
+    "targetAudience": {
+      "type": "string",
+      "description": "目标受众"
+    },
+    "themes": {
+      "type": "array",
+      "description": "游戏主题列表",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

@@ -3,6 +3,8 @@ import { logger } from './logger';
 import { GameContext, GameResponse, PromptTemplate, GameMessage } from './types';
 import { z } from 'zod';
 import { TEMPLATE_ENGINE } from './constants';
+import * as fs from 'fs';
+import * as path from 'path';
 
 /**
  * Nunjucks-based Template Engine (Next.js compatible)
@@ -18,6 +20,7 @@ export class NunjucksTemplateEngine {
   private readonly MAX_CACHE_SIZE = TEMPLATE_ENGINE.MAX_CACHE_SIZE;
   private readonly KEEP_RECENT_TURNS = TEMPLATE_ENGINE.KEEP_RECENT_TURNS;
   private readonly MAX_CONTEXT_TOKENS = TEMPLATE_ENGINE.MAX_CONTEXT_TOKENS;
+  private validationSchemas = new Map<string, any>();
 
   constructor() {
     // Configure Nunjucks environment to use src/templates directory
@@ -27,6 +30,7 @@ export class NunjucksTemplateEngine {
       watch: false, // Disable watching in production
     });
 
+    this.loadValidationSchemas();
     this.registerFilters();
     logger.info({
       msg: 'NunjucksTemplateEngine initialized',
@@ -34,6 +38,39 @@ export class NunjucksTemplateEngine {
       templatePath: 'src/templates',
       cacheSize: this.compiledTemplates.size,
     });
+  }
+
+  /**
+   * Load JSON Schema validation files
+   */
+  private loadValidationSchemas(): void {
+    try {
+      const schemasDir = path.join(process.cwd(), 'src/templates/schemas');
+      const schemaFiles = fs.readdirSync(schemasDir);
+      
+      for (const file of schemaFiles) {
+        if (file.endsWith('.json')) {
+          const schemaPath = path.join(schemasDir, file);
+          const schemaContent = fs.readFileSync(schemaPath, 'utf-8');
+          const schema = JSON.parse(schemaContent);
+          const schemaName = file.replace('.json', '');
+          this.validationSchemas.set(schemaName, schema);
+          
+          logger.debug({
+            msg: 'Validation schema loaded',
+            action: 'loadValidationSchemas',
+            schemaName,
+            schemaPath,
+          });
+        }
+      }
+    } catch (error) {
+      logger.error({
+        msg: 'Failed to load validation schemas',
+        action: 'loadValidationSchemas',
+        error: error instanceof Error ? error.message : 'Unknown error',
+      });
+    }
   }
 
   /**
@@ -105,10 +142,114 @@ export class NunjucksTemplateEngine {
       return `第${count}回合`;
     });
 
+    // Validation filters
+    this.registerValidationFilters();
+
     logger.debug({
       msg: 'Nunjucks filters registered',
       action: 'registerFilters',
     });
+  }
+
+  /**
+   * Register validation filters for JSON Schema validation
+   */
+  private registerValidationFilters(): void {
+    // Type validation filter
+    this.nunjucksEngine.addFilter('validateType', (value: any, expectedType: string) => {
+      if (expectedType === 'string') return typeof value === 'string';
+      if (expectedType === 'number') return typeof value === 'number';
+      if (expectedType === 'boolean') return typeof value === 'boolean';
+      if (expectedType === 'object') return typeof value === 'object' && value !== null && !Array.isArray(value);
+      if (expectedType === 'array') return Array.isArray(value);
+      return false;
+    });
+
+    // Required fields validation
+    this.nunjucksEngine.addFilter('validateRequired', (obj: any, requiredFields: string[]) => {
+      if (!obj || typeof obj !== 'object') return false;
+      return requiredFields.every(field => obj.hasOwnProperty(field));
+    });
+
+    // Array length validation
+    this.nunjucksEngine.addFilter('validateArrayLength', (arr: any[], min: number, max?: number) => {
+      if (!Array.isArray(arr)) return false;
+      if (arr.length < min) return false;
+      if (max !== undefined && arr.length > max) return false;
+      return true;
+    });
+
+    // Schema validation filter
+    this.nunjucksEngine.addFilter('validateSchema', (data: any, schemaName: string) => {
+      const schema = this.validationSchemas.get(schemaName);
+      if (!schema) {
+        logger.warn({
+          msg: 'Schema not found for validation',
+          action: 'validateSchema',
+          schemaName,
+        });
+        return false;
+      }
+
+      // Basic validation - in a real implementation, you would use a JSON Schema validator
+      try {
+        return this.validateAgainstSchema(data, schema);
+      } catch (error) {
+        logger.error({
+          msg: 'Schema validation failed',
+          action: 'validateSchema',
+          schemaName,
+          error: error instanceof Error ? error.message : 'Unknown error',
+        });
+        return false;
+      }
+    });
+  }
+
+  /**
+   * Basic JSON Schema validation implementation
+   */
+  private validateAgainstSchema(data: any, schema: any): boolean {
+    // Check type
+    if (schema.type && typeof data !== schema.type) {
+      return false;
+    }
+
+    // Check required properties
+    if (schema.required && Array.isArray(schema.required)) {
+      for (const prop of schema.required) {
+        if (!(prop in data)) {
+          return false;
+        }
+      }
+    }
+
+    // Check properties
+    if (schema.properties && typeof data === 'object') {
+      for (const [prop, propSchema] of Object.entries(schema.properties as any)) {
+        if (prop in data) {
+          if (!this.validateAgainstSchema(data[prop], propSchema)) {
+            return false;
+          }
+        }
+      }
+    }
+
+    // Check array constraints
+    if (schema.type === 'array') {
+      if (!Array.isArray(data)) return false;
+      if (schema.minItems && data.length < schema.minItems) return false;
+      if (schema.maxItems && data.length > schema.maxItems) return false;
+      if (schema.items) {
+        for (const item of data) {
+          if (!this.validateAgainstSchema(item, schema.items)) {
+            return false;
+          }
+        }
+      }
+    }
+
+    return true;
   }
 
 
@@ -172,17 +313,17 @@ export class NunjucksTemplateEngine {
     const { layers } = template;
 
     try {
-      // System prompt - use game-specific template
-      const systemTemplatePath = `game/${template.id}/system.njk`;
-      const systemPrompt = this.nunjucksEngine.render(systemTemplatePath, {
+      // System prompt - use base template with game-specific template
+      const baseTemplatePath = `base/base.njk`;
+      const systemPrompt = this.nunjucksEngine.render(baseTemplatePath, {
         base: layers.base,
         genre: layers.genre,
         world: layers.world,
         instance: layers.instance,
       });
 
-      // History context - use partial template
-      const historyContext = this.nunjucksEngine.render('partials/history-messages.njk', {
+      // History context - use shared partial template
+      const historyContext = this.nunjucksEngine.render('shared/history-messages.njk', {
         recentMessages: compressedHistory.slice(-this.KEEP_RECENT_TURNS),
       });
 
@@ -191,18 +332,36 @@ export class NunjucksTemplateEngine {
       const userInputCompiled = this.compileTemplate('userInput', userInputTemplate);
       const userInput = userInputCompiled.render({ currentInput });
 
-      // Game state - combine partials
-      const playerStatus = this.nunjucksEngine.render('partials/player-status.njk', {
+      // Game state - combine shared partials
+      const playerStatus = this.nunjucksEngine.render('shared/player-status.njk', {
         player: session.state.player,
       });
 
-      const npcStatus = this.nunjucksEngine.render('partials/npc-status.njk', {
+      const npcStatus = this.nunjucksEngine.render('shared/npc-status.njk', {
         npcs: session.state.npcs,
       });
 
-      const worldStatus = this.nunjucksEngine.render('partials/world-status.njk', {
+      const worldStatus = this.nunjucksEngine.render('shared/world-status.njk', {
         world: session.state.world,
       });
+
+      // Add characters and locations if available
+      let charactersInfo = '';
+      let locationsInfo = '';
+      
+      if (layers.world && layers.world.characters) {
+        charactersInfo = this.nunjucksEngine.render('shared/characters.njk', {
+          world: layers.world,
+          npcs: session.state.npcs,
+        });
+      }
+      
+      if (layers.world && (layers.world.locations || layers.world.locationDetails)) {
+        locationsInfo = this.nunjucksEngine.render('shared/locations.njk', {
+          world: layers.world,
+          currentLocation: session.state.currentLocation,
+        });
+      }
 
       const gameState = `
 # 当前游戏状态
@@ -213,6 +372,10 @@ ${playerStatus}
 ${npcStatus}
 
 ${worldStatus}
+
+${charactersInfo}
+
+${locationsInfo}
       `.trim();
 
       // Assemble final prompt
@@ -312,6 +475,39 @@ ${worldStatus}
       msg: 'Template cache cleared',
       action: 'clearCache',
     });
+  }
+
+  /**
+   * Get validation schema
+   */
+  getValidationSchema(schemaName: string): any {
+    return this.validationSchemas.get(schemaName);
+  }
+
+  /**
+   * Validate data against schema
+   */
+  validateData(data: any, schemaName: string): { valid: boolean; errors?: string[] } {
+    const schema = this.validationSchemas.get(schemaName);
+    if (!schema) {
+      return {
+        valid: false,
+        errors: [`Schema '${schemaName}' not found`]
+      };
+    }
+
+    try {
+      const isValid = this.validateAgainstSchema(data, schema);
+      return {
+        valid: isValid,
+        errors: isValid ? [] : ['Validation failed']
+      };
+    } catch (error) {
+      return {
+        valid: false,
+        errors: [error instanceof Error ? error.message : 'Unknown validation error']
+      };
+    }
   }
 }
 

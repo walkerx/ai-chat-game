@@ -1,0 +1,45 @@
+# 世界设定
+世界名称：{{ world.name }}
+世界描述：{{ world.description }}
+氛围风格：{{ world.atmosphere }}
+
+# 地点信息
+{% if world.locations %}
+可用地点：{{ world.locations | join(", ") }}
+{% endif %}
+
+{% if world.locationDetails %}
+{% for location in world.locationDetails %}
+## {{ location.name }}
+{{ location.description }}
+{% if location.features %}
+特点：{{ location.features | join(", ") }}
+{% endif %}
+{% if location.npcs %}
+NPC：{{ location.npcs | join(", ") }}
+{% endif %}
+{% endfor %}
+{% endif %}
+
+# 世界主题
+{% if world.themes %}
+世界主题：{{ world.themes | join(", ") }}
+{% endif %}
+
+{% if world.factions %}
+## 阵营/势力
+{% for faction in world.factions %}
+### {{ faction.name }}
+{{ faction.description }}
+{% if faction.goals %}
+目标：{{ faction.goals | join(", ") }}
+{% endif %}
+{% endfor %}
+{% endif %}
+
+# 世界规则
+{% if world.rules %}
+{% for rule in world.rules %}
+• {{ rule }}
+{% endfor %}
+{% endif %}

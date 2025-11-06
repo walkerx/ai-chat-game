@@ -50,7 +50,11 @@ export interface BaseRules {
   id: string;
   description: string;
   rules: string[];
-  coreMechanics: string[];
+  coreMechanics?: Array<{
+    name: string;
+    description: string;
+    details?: string[];
+  }>;
 }
 
 export interface GenreRules {
@@ -61,6 +65,11 @@ export interface GenreRules {
   victoryConditions: string[];
   failureConditions: string[];
   specialMechanics: string[];
+  tone?: string;
+  pacing?: string;
+  complexity?: '简单' | '中等' | '复杂';
+  targetAudience?: string;
+  themes?: string[];
 }
 
 export interface WorldSetting {
@@ -68,9 +77,36 @@ export interface WorldSetting {
   name: string;
   description: string;
   locations: string[];
-  characters: Omit<NPCState, 'dialogue'>[];
+  locationDetails?: Array<{
+    name: string;
+    description: string;
+    features?: string[];
+    npcs?: string[];
+    items?: string[];
+    exits?: string[];
+    danger?: string;
+    secrets?: string[];
+  }>;
+  characters: Array<{
+    id: string;
+    name: string;
+    title?: string;
+    description: string;
+    relationship?: string;
+    location?: string;
+    traits?: string[];
+    background?: string;
+    dialogue?: string;
+    goals?: string[];
+  }>;
   themes: string[];
   atmosphere: string;
+  factions?: Array<{
+    name: string;
+    description: string;
+    goals?: string[];
+  }>;
+  rules?: string[];
 }
 
 export interface InstanceConfig {
@@ -112,6 +148,16 @@ export interface GameSession {
     npcs: Record<string, NPCState>;
     world: Record<string, any>;
     turnCount: number;
+    currentLocation?: {
+      name: string;
+      description: string;
+      npcs?: Array<{
+        name: string;
+        description: string;
+      }>;
+      items?: string[];
+      exits?: string[];
+    };
   };
   history: GameMessage[];
   metadata: {

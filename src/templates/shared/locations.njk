@@ -1,0 +1,61 @@
+# 地点信息
+{% if world.locations %}
+{% if world.locationDetails %}
+{% for location in world.locationDetails %}
+## {{ location.name }}
+
+{{ location.description }}
+
+{% if location.features %}
+**特点**：{{ location.features | join(", ") }}
+{% endif %}
+
+{% if location.npcs %}
+**NPC**：{{ location.npcs | join(", ") }}
+{% endif %}
+
+{% if location.items %}
+**物品**：{{ location.items | join(", ") }}
+{% endif %}
+
+{% if location.exits %}
+**出口**：{{ location.exits | join(", ") }}
+{% endif %}
+
+{% if location.danger %}
+**危险等级**：{{ location.danger }}
+{% endif %}
+
+{% if location.secrets %}
+**秘密**：{{ location.secrets | join(", ") }}
+{% endif %}
+
+---
+{% endfor %}
+{% else %}
+## 可用地点
+{{ world.locations | join(", ") }}
+{% endif %}
+{% endif %}
+
+{% if currentLocation %}
+# 当前位置
+## {{ currentLocation.name }}
+
+{{ currentLocation.description }}
+
+{% if currentLocation.npcs %}
+**此处的NPC**：
+{% for npc in currentLocation.npcs %}
+- {{ npc.name }}: {{ npc.description }}
+{% endfor %}
+{% endif %}
+
+{% if currentLocation.items %}
+**此处的物品**：{{ currentLocation.items | join(", ") }}
+{% endif %}
+
+{% if currentLocation.exits %}
+**可以前往**：{{ currentLocation.exits | join(", ") }}
+{% endif %}
+{% endif %}

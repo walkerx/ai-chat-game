@@ -1,0 +1,42 @@
+# 世界角色
+{% if world.characters %}
+{% for character in world.characters %}
+## {{ character.name }}
+{% if character.title %}{{ character.title }}{% endif %}
+
+{{ character.description }}
+
+{% if character.relationship %}
+与玩家关系：{{ character.relationship }}
+{% endif %}
+
+{% if character.location %}
+当前位置：{{ character.location }}
+{% endif %}
+
+{% if character.traits %}
+性格特点：{{ character.traits | join(", ") }}
+{% endif %}
+
+{% if character.background %}
+背景故事：{{ character.background }}
+{% endif %}
+
+{% if character.dialogue %}
+典型对话：「{{ character.dialogue }}」
+{% endif %}
+
+{% if character.goals %}
+目标：{{ character.goals | join(", ") }}
+{% endif %}
+
+---
+{% endfor %}
+{% else %}
+{% if npcs %}
+# NPC状态
+{% for npc_id, npc in npcs %}
+- {{ npc.name }}: {{ npc.description }}{% if npc.dialogue %}「{{ npc.dialogue }}」{% endif %}
+{% endfor %}
+{% endif %}
+{% endif %}

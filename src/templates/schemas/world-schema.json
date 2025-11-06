@@ -1,0 +1,181 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Game World Schema",
+  "description": "游戏世界数据结构的 JSON Schema",
+  "type": "object",
+  "required": ["name", "description", "atmosphere"],
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "世界名称"
+    },
+    "description": {
+      "type": "string",
+      "description": "世界描述"
+    },
+    "atmosphere": {
+      "type": "string",
+      "description": "世界氛围风格"
+    },
+    "locations": {
+      "type": "array",
+      "description": "可用地点列表",
+      "items": {
+        "type": "string"
+      }
+    },
+    "locationDetails": {
+      "type": "array",
+      "description": "地点详细信息",
+      "items": {
+        "type": "object",
+        "required": ["name", "description"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "地点名称"
+          },
+          "description": {
+            "type": "string",
+            "description": "地点描述"
+          },
+          "features": {
+            "type": "array",
+            "description": "地点特点",
+            "items": {
+              "type": "string"
+            }
+          },
+          "npcs": {
+            "type": "array",
+            "description": "地点中的NPC",
+            "items": {
+              "type": "string"
+            }
+          },
+          "items": {
+            "type": "array",
+            "description": "地点中的物品",
+            "items": {
+              "type": "string"
+            }
+          },
+          "exits": {
+            "type": "array",
+            "description": "地点出口",
+            "items": {
+              "type": "string"
+            }
+          },
+          "danger": {
+            "type": "string",
+            "description": "危险等级"
+          },
+          "secrets": {
+            "type": "array",
+            "description": "地点秘密",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "characters": {
+      "type": "array",
+      "description": "世界角色列表",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "description"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "角色唯一标识符"
+          },
+          "name": {
+            "type": "string",
+            "description": "角色名称"
+          },
+          "title": {
+            "type": "string",
+            "description": "角色头衔"
+          },
+          "description": {
+            "type": "string",
+            "description": "角色描述"
+          },
+          "relationship": {
+            "type": "string",
+            "description": "与玩家的关系"
+          },
+          "location": {
+            "type": "string",
+            "description": "角色当前位置"
+          },
+          "traits": {
+            "type": "array",
+            "description": "角色性格特点",
+            "items": {
+              "type": "string"
+            }
+          },
+          "background": {
+            "type": "string",
+            "description": "角色背景故事"
+          },
+          "dialogue": {
+            "type": "string",
+            "description": "典型对话"
+          },
+          "goals": {
+            "type": "array",
+            "description": "角色目标",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "themes": {
+      "type": "array",
+      "description": "世界主题",
+      "items": {
+        "type": "string"
+      }
+    },
+    "factions": {
+      "type": "array",
+      "description": "世界阵营/势力",
+      "items": {
+        "type": "object",
+        "required": ["name", "description"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "阵营名称"
+          },
+          "description": {
+            "type": "string",
+            "description": "阵营描述"
+          },
+          "goals": {
+            "type": "array",
+            "description": "阵营目标",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "rules": {
+      "type": "array",
+      "description": "世界特定规则",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

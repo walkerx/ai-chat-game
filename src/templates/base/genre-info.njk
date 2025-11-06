@@ -1,0 +1,32 @@
+# 游戏类型信息
+游戏类型：{{ genre.name }}
+游戏循环：{{ genre.gameLoop }}
+
+# 胜利与失败条件
+{% if genre.victoryConditions %}
+胜利条件：{{ genre.victoryConditions | join(" / ") }}
+{% endif %}
+
+{% if genre.failureConditions %}
+失败条件：{{ genre.failureConditions | join(" / ") }}
+{% endif %}
+
+# 特殊机制
+{% if genre.specialMechanics %}
+{% for mechanic in genre.specialMechanics %}
+• {{ mechanic }}
+{% endfor %}
+{% endif %}
+
+# 游戏风格
+{% if genre.tone %}
+游戏基调：{{ genre.tone }}
+{% endif %}
+
+{% if genre.pacing %}
+游戏节奏：{{ genre.pacing }}
+{% endif %}
+
+{% if genre.complexity %}
+复杂度：{{ genre.complexity }}
+{% endif %}
