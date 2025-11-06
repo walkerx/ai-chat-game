@@ -1,0 +1,4 @@
+# 最近的对话 ({{ recentMessages.length }} 回合)
+{% for msg in recentMessages %}
+**{{ msg.role }}**: {{ msg.content }}
+{% endfor %}

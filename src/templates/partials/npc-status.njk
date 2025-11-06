@@ -1,0 +1,4 @@
+# NPC状态
+{% for npc_id, npc in npcs %}
+- {{ npc.name }}: {{ npc.description }}{% if npc.dialogue %}「{{ npc.dialogue }}」{% endif %}
+{% endfor %}

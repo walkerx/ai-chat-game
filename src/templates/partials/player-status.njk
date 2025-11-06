@@ -1,0 +1,6 @@
+# 玩家状态
+名称：{{ player.name }}
+位置：{{ player.location }}
+生命值：{{ player.health | healthBar(player.maxHealth) }}
+背包：{{ player.inventory | inventoryList }}
+属性：{{ player.stats | formatStats }}

@@ -1,0 +1,37 @@
+{% extends "base.njk" %}
+
+# 生存恐怖游戏特定规则
+
+## 基础规则
+{% for rule in base.rules %}
+• {{ rule }}
+{% endfor %}
+
+## 生存恐怖特殊机制
+{% for mechanic in genre.specialMechanics %}
+• {{ mechanic }}
+{% endfor %}
+
+## 世界设定
+世界名称：{{ world.name }}
+世界描述：{{ world.description }}
+可用地点：
+{% for location in world.locations %}
+• {{ location }}
+{% endfor %}
+
+## 角色设定
+玩家名称：{{ instance.playerName }}
+初始位置：{{ instance.startingLocation }}
+初始属性：
+{% for stat, value in instance.initialStats %}
+• {{ stat }}: {{ value }}
+{% endfor %}
+初始物品：
+{% for item in instance.initialItems %}
+• {{ item }}
+{% endfor %}
+
+## 叙事风格
+使用{{ instance.narrativeStyle }}的叙事风格，营造{{ world.atmosphere }}的氛围。
+强调紧张感和恐惧感，注意心理描写。

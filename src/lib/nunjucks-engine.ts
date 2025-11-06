@@ -20,17 +20,18 @@ export class NunjucksTemplateEngine {
   private readonly MAX_CONTEXT_TOKENS = TEMPLATE_ENGINE.MAX_CONTEXT_TOKENS;
 
   constructor() {
-    // Configure Nunjucks environment
-    this.nunjucksEngine = nunjucks.configure({
+    // Configure Nunjucks environment to use src/templates directory
+    this.nunjucksEngine = nunjucks.configure('src/templates', {
       autoescape: false,
       throwOnUndefined: false,
+      watch: false, // Disable watching in production
     });
 
     this.registerFilters();
-    this.registerTemplates();
     logger.info({
       msg: 'NunjucksTemplateEngine initialized',
       action: 'constructor',
+      templatePath: 'src/templates',
       cacheSize: this.compiledTemplates.size,
     });
   }
@@ -110,64 +111,6 @@ export class NunjucksTemplateEngine {
     });
   }
 
-  /**
-   * Register inline templates (similar to partials)
-   */
-  private registerTemplates(): void {
-    // Player status template
-    const playerStatus = `
-# 玩家状态
-名称：{{ player.name }}
-位置：{{ player.location }}
-生命值：{{ player.health | healthBar(player.maxHealth) }}
-背包：{{ player.inventory | inventoryList }}
-属性：{{ player.stats | formatStats }}
-    `.trim();
-
-    // NPC status template
-    const npcStatus = `
-# NPC状态
-{% for npc_id, npc in npcs %}
-- {{ npc.name }}: {{ npc.description }}{% if npc.dialogue %}「{{ npc.dialogue }}」{% endif %}
-{% endfor %}
-    `.trim();
-
-    // World status template
-    const worldStatus = `
-# 世界状态
-{{ world | renderWorldState }}
-    `.trim();
-
-    // History messages template
-    const historyMessages = `
-# 最近的对话 ({{ recentMessages.length }} 回合)
-{% for msg in recentMessages %}
-**{{ msg.role }}**: {{ msg.content }}
-{% endfor %}
-    `.trim();
-
-    // Game state template
-    const gameState = `
-# 当前游戏状态
-回合数：{{ session.state.turnCount | turnCount }}
-
-{{ self.playerStatus(session.state.player) }}
-{{ self.npcStatus(session.state.npcs) }}
-{{ self.worldStatus(session.state.world) }}
-    `.trim();
-
-    // Pre-compile and cache templates
-    this.compileTemplate('playerStatus', playerStatus);
-    this.compileTemplate('npcStatus', npcStatus);
-    this.compileTemplate('worldStatus', worldStatus);
-    this.compileTemplate('historyMessages', historyMessages);
-    this.compileTemplate('gameState', gameState);
-
-    logger.debug({
-      msg: 'Nunjucks templates registered',
-      action: 'registerTemplates',
-    });
-  }
 
   /**
    * Compile and cache template
@@ -207,61 +150,7 @@ export class NunjucksTemplateEngine {
   }
 
   /**
-   * Build system prompt template
-   */
-  private getSystemPromptTemplate(): string {
-    return `
-# 游戏主设定 (Game Master Persona)
-你是{{ genre.name }}游戏主持人。
-世界设定：{{ world.name }}
-世界描述：{{ world.description }}
-氛围风格：{{ world.atmosphere }}
-
-# 基础规则
-{% for rule in base.rules %}
-• {{ rule }}
-{% endfor %}
-
-# 游戏类型机制
-游戏循环：{{ genre.gameLoop }}
-胜利条件：{{ genre.victoryConditions | join(" / ") }}
-失败条件：{{ genre.failureConditions | join(" / ") }}
-{% for mechanic in genre.specialMechanics %}
-• {{ mechanic }}
-{% endfor %}
-
-# 世界设定细节
-可用地点：{{ world.locations | join(", ") }}
-世界主题：{{ world.themes | join(", ") }}
-
-# 玩家信息
-玩家名称：{{ instance.playerName }}
-初始位置：{{ instance.startingLocation }}
-叙事风格：{{ instance.narrativeStyle }}
-
-# 角色一致性规则
-1. 始终保持角色一致性，不要偏离游戏设定
-2. 遵守游戏规则，不要允许超出规则的操作
-3. 描述要有趣且引人入胜，符合{{ world.atmosphere }}氛围
-4. 保持合理的难度平衡
-5. 使用{{ instance.narrativeStyle }}的叙事风格
-
-# 响应格式要求
-你必须返回严格的JSON格式，包含以下字段：
-{
-  "description": "场景描述，150-300字",
-  "choices": [{"text": "选择文本", "consequence": "选择后果"}],
-  "scene": "当前场景名称",
-  "status": "active | completed | failed",
-  "message": "可选的提示信息"
-}
-
-记住：不要在JSON之外添加任何文本！
-    `.trim();
-  }
-
-  /**
-   * Build user input template
+   * Get user input template content
    */
   private getUserInputTemplate(): string {
     return `
@@ -276,45 +165,76 @@ export class NunjucksTemplateEngine {
   }
 
   /**
-   * Compose full prompt
+   * Compose full prompt using template files
    */
   composePrompt(context: GameContext): string {
     const { template, session, currentInput, compressedHistory } = context;
     const { layers } = template;
 
-    // System prompt
-    const systemPromptKey = `system_${template.id}_v${template.version}`;
-    const systemTemplate = this.getSystemPromptTemplate();
-    const systemCompiled = this.compileTemplate(systemPromptKey, systemTemplate);
+    try {
+      // System prompt - use game-specific template
+      const systemTemplatePath = `game/${template.id}/system.njk`;
+      const systemPrompt = this.nunjucksEngine.render(systemTemplatePath, {
+        base: layers.base,
+        genre: layers.genre,
+        world: layers.world,
+        instance: layers.instance,
+      });
 
-    const systemPrompt = systemCompiled.render({
-      base: layers.base,
-      genre: layers.genre,
-      world: layers.world,
-      instance: layers.instance,
-    });
+      // History context - use partial template
+      const historyContext = this.nunjucksEngine.render('partials/history-messages.njk', {
+        recentMessages: compressedHistory.slice(-this.KEEP_RECENT_TURNS),
+      });
 
-    // History context
-    const historyTemplate = this.compiledTemplates.get('historyMessages')!;
-    const historyContext = historyTemplate.render({
-      recentMessages: compressedHistory.slice(-this.KEEP_RECENT_TURNS),
-    });
+      // User input
+      const userInputTemplate = this.getUserInputTemplate();
+      const userInputCompiled = this.compileTemplate('userInput', userInputTemplate);
+      const userInput = userInputCompiled.render({ currentInput });
 
-    // User input
-    const userInputTemplate = this.getUserInputTemplate();
-    const userInputCompiled = this.compileTemplate('userInput', userInputTemplate);
-    const userInput = userInputCompiled.render({ currentInput });
+      // Game state - combine partials
+      const playerStatus = this.nunjucksEngine.render('partials/player-status.njk', {
+        player: session.state.player,
+      });
 
-    // Assemble final prompt
-    return [
-      systemPrompt,
-      '\n' + '='.repeat(80) + '\n',
-      '{{ self.gameState(session) }}',
-      '\n' + '='.repeat(80) + '\n',
-      historyContext,
-      '\n' + '='.repeat(80) + '\n',
-      userInput,
-    ].join('\n');
+      const npcStatus = this.nunjucksEngine.render('partials/npc-status.njk', {
+        npcs: session.state.npcs,
+      });
+
+      const worldStatus = this.nunjucksEngine.render('partials/world-status.njk', {
+        world: session.state.world,
+      });
+
+      const gameState = `
+# 当前游戏状态
+回合数：${session.state.turnCount}
+
+${playerStatus}
+
+${npcStatus}
+
+${worldStatus}
+      `.trim();
+
+      // Assemble final prompt
+      return [
+        systemPrompt,
+        '\n' + '='.repeat(80) + '\n',
+        gameState,
+        '\n' + '='.repeat(80) + '\n',
+        historyContext,
+        '\n' + '='.repeat(80) + '\n',
+        userInput,
+      ].join('\n');
+    } catch (error) {
+      logger.error({
+        msg: 'Failed to compose prompt',
+        action: 'composePrompt',
+        error: error instanceof Error ? error.message : 'Unknown error',
+        templateId: template.id,
+      });
+
+      throw new Error(`模板渲染失败: ${error instanceof Error ? error.message : '未知错误'}`);
+    }
   }
 
   /**
