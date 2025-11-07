@@ -211,6 +211,14 @@ export class CCV3TemplateEngine implements TemplateEngine {
       // Build Nunjucks context
       const nunjucksContext = this.buildNunjucksContext(context, renderOptions)
 
+      // Add CBS markers to context as variables so Nunjucks preserves them
+      const cbsMarkersMap = (context as any).__cbsMarkersMap
+      if (cbsMarkersMap) {
+        for (const markerName of Object.keys(cbsMarkersMap)) {
+          nunjucksContext[markerName] = markerName
+        }
+      }
+
       // Get or compile template
       const cacheKey = this.getCacheKey(preprocessedTemplate, renderOptions)
       let compiledTemplate = this.cache.get(cacheKey)
@@ -383,25 +391,92 @@ export class CCV3TemplateEngine implements TemplateEngine {
     // Store CBS function calls in context for later processing
     const cbsMarkers: Array<{ marker: string; original: string; args: string }> = []
 
-    // Replace CBS functions with unique markers that Nunjucks won't touch
-    // First, collect all CBS functions
-    const cbsFunctionRegex = /{{\s*(random|pick|roll)\s*:(.*?)\s*}}/gs
-    let match
-    while ((match = cbsFunctionRegex.exec(processed)) !== null) {
-      const marker = `__CBS_${match[1].toUpperCase()}_${cbsMarkers.length}__`
-      cbsMarkers.push({ marker, original: match[0], args: match[2].trim() })
-    }
-
-    // Then replace them in the template
-    processed = processed.replace(cbsFunctionRegex, (match, func, args) => {
-      const markerIndex = cbsMarkers.findIndex(m => m.original === match)
-      return `__CBS_${func.toUpperCase()}_${markerIndex}__`
-    })
+    // Replace CBS functions with Nunjucks-compatible markers
+    // Parse CBS functions recursively to handle nesting
+    const cbsMarkersMap: Record<string, string> = {}
+    processed = this.extractAndReplaceCBSFunctions(processed, cbsMarkers, cbsMarkersMap)
 
     // Store markers in context for later retrieval
     ;(context as any).__cbsMarkers = cbsMarkers
+    ;(context as any).__cbsMarkersMap = cbsMarkersMap
 
     return processed
+  }
+
+  /**
+   * Extract and replace CBS functions with markers, handling nesting
+   */
+  private extractAndReplaceCBSFunctions(
+    template: string,
+    cbsMarkers: Array<{ marker: string; original: string; args: string }>,
+    cbsMarkersMap: Record<string, string>
+  ): string {
+    let result = template
+    let pos = 0
+
+    while (pos < template.length) {
+      // Look for CBS function patterns
+      const start = template.indexOf('{{', pos)
+      if (start === -1) break
+
+      // Check if it's a CBS function by looking for random:, pick:, or roll:
+      const afterBrace = template.indexOf(':', start + 2)
+      const nextBrace = template.indexOf('}}', start + 2)
+
+      if (afterBrace !== -1 && nextBrace !== -1 && afterBrace < nextBrace) {
+        // Extract the function name
+        const funcNameMatch = template.substring(start + 2, afterBrace).trim().match(/^(random|pick|roll)$/i)
+
+        if (funcNameMatch) {
+          // Found a CBS function! Now find its matching closing brace
+          const funcName = funcNameMatch[1].toLowerCase()
+          let braceCount = 1
+          let contentStart = afterBrace + 1
+          let i = contentStart
+          let argsString = ''
+          let fullMatch = ''
+
+          // Count braces to find the matching }}
+          while (i < template.length && braceCount > 0) {
+            if (template[i] === '{' && template[i - 1] === '{') {
+              braceCount++
+            } else if (template[i] === '}' && template[i - 1] === '}') {
+              braceCount--
+              if (braceCount === 0) {
+                // Found the end!
+                fullMatch = template.substring(start, i + 2)
+                argsString = template.substring(contentStart, i).trim()
+                break
+              }
+            }
+            i++
+          }
+
+          if (braceCount === 0) {
+            // Recursively process nested CBS functions in args first
+            const processedArgs = this.extractAndReplaceCBSFunctions(argsString, cbsMarkers, cbsMarkersMap)
+
+            // Create marker and store in array
+            const marker = `__CBS_${funcName.toUpperCase()}_${cbsMarkers.length}__`
+            const actualArgs = processedArgs !== argsString ? processedArgs : argsString
+            cbsMarkers.push({ marker, original: fullMatch, args: actualArgs })
+            cbsMarkersMap[marker] = '' // Initialize marker variable
+
+            // Replace in result
+            result = result.replace(fullMatch, marker)
+
+            // Continue from after this CBS function
+            pos = start + marker.length
+            continue
+          }
+        }
+      }
+
+      // Not a CBS function or couldn't parse, move forward
+      pos = start + 2
+    }
+
+    return result
   }
 
   /**
@@ -435,13 +510,14 @@ export class CCV3TemplateEngine implements TemplateEngine {
 
     // Add user data
     const userName = context.chat.user.name || ''
-    nunjucksContext['user'] = userName
-    nunjucksContext['user_name'] = userName
-    nunjucksContext['userObj'] = {
+    const userObj = {
       name: context.chat.user.name || '',
       description: context.chat.user.description || '',
       persona: context.chat.user.persona || ''
     }
+    nunjucksContext['user'] = userName  // String for {{user}}
+    nunjucksContext['user_name'] = userName
+    nunjucksContext['userObj'] = userObj
 
     // Add chat context
     nunjucksContext['chat'] = {
@@ -496,21 +572,53 @@ export class CCV3TemplateEngine implements TemplateEngine {
     const cbsMarkers = (context as any).__cbsMarkers
 
     if (cbsMarkers && Array.isArray(cbsMarkers)) {
+      // First, process all markers to get their replacements
+      const replacements: Record<string, string> = {}
+
       for (const markerInfo of cbsMarkers) {
         const { marker, args } = markerInfo
+        let processedArgs = args
+
+        // Recursively replace any markers in the args
+        for (const [nestedMarker, nestedReplacement] of Object.entries(replacements)) {
+          if (processedArgs.includes(nestedMarker)) {
+            processedArgs = processedArgs.split(nestedMarker).join(nestedReplacement)
+          }
+        }
+
+        // Try to resolve Nunjucks variables in the args
+        // Check if args contain {{...}} patterns
+        const nunjucksVarPattern = /{{([^}]+)}}/g
+        if (nunjucksVarPattern.test(processedArgs)) {
+          try {
+            // Compile and render the args to resolve variables
+            const tempTemplate = nunjucks.compile(processedArgs)
+            const nunjucksContext: Record<string, unknown> = {
+              char: cbsContext.character.data.name || '',
+              user: cbsContext.user.name || '',
+              name: cbsContext.character.data.name || '',
+              ...cbsContext.variables
+            }
+            processedArgs = tempTemplate.render(nunjucksContext)
+          } catch (error) {
+            // If rendering fails, use args as-is
+            logger.debug({ error }, 'Failed to resolve Nunjucks variables in CBS args')
+          }
+        }
+
         let replacement = ''
 
-        // Execute the appropriate CBS function
+        // Execute the appropriate CBS function with processed args
         if (marker.includes('RANDOM')) {
-          const values = args.split(',').map(v => v.trim()).filter(v => v.length > 0)
+          const values = processedArgs.split(',').map(v => v.trim()).filter(v => v.length > 0)
           replacement = values[Math.floor(Math.random() * values.length)] || ''
         } else if (marker.includes('PICK')) {
-          const values = args.split(',').map(v => v.trim()).filter(v => v.length > 0)
+          const values = processedArgs.split(',').map(v => v.trim()).filter(v => v.length > 0)
           const index = cbsContext.turnCount % values.length
           replacement = values[index] || ''
         } else if (marker.includes('ROLL')) {
           // Parse dice notation (e.g., "1d20", "3d6", "d6")
-          const match = args.match(/^(\d*)d(\d+)$/i)
+          const match = processedArgs.match(/^(\d*)d(\d+)$/i)
           if (match) {
             const numDice = parseInt(match[1] || '1', 10)
             const numSides = parseInt(match[2], 10)
@@ -521,14 +629,19 @@ export class CCV3TemplateEngine implements TemplateEngine {
             replacement = total.toString()
           } else {
             // Handle simple number (just roll that many sides)
-            const numSides = parseInt(args, 10)
+            const numSides = parseInt(processedArgs, 10)
             if (numSides > 0) {
               replacement = (Math.floor(Math.random() * numSides) + 1).toString()
             }
           }
         }
 
-        // Replace all occurrences of this marker
+        // Store the replacement
+        replacements[marker] = replacement
+      }
+
+      // Now apply all replacements
+      for (const [marker, replacement] of Object.entries(replacements)) {
         processedOutput = processedOutput.split(marker).join(replacement)
       }
     }

@@ -320,24 +320,24 @@
 
 ### Tests for User Story 3
 
-- [ ] T042 [P] [US3] Contract test for nickname handling in tests/contract/test-nickname.ts
-- [ ] T043 [P] [US3] Contract test for multilingual creator notes in tests/contract/test-multilingual.ts
-- [ ] T044 [P] [US3] Integration test for CBS features in tests/integration/test-cbs-features.ts
+- [x] T042 [P] [US3] Contract test for nickname handling in tests/contract/042-nickname-contract.test.ts
+- [x] T043 [P] [US3] Contract test for multilingual creator notes in tests/contract/043-multilingual-creator-notes-contract.test.ts
+- [x] T044 [P] [US3] Integration test for CBS features in tests/contract/044-cbs-integration-contract.test.ts
 
 ### Implementation for User Story 3
 
-- [ ] T045 [P] [US3] Implement nickname placeholder resolution ({{char}}, {{<char>}}, {{<bot>}})
-- [ ] T046 [P] [US3] Implement {{random}} CBS function with comma-separated values
-- [ ] T047 [P] [US3] Implement {{pick}} CBS function for deterministic random
-- [ ] T048 [P] [US3] Implement {{roll}} CBS function for random numbers (1-N or dN)
-- [ ] T049 [P] [US3] Implement {{// comment}} and {{comment:}} CBS syntax
-- [ ] T050 [P] [US3] Implement {{hidden_key}} and {{reverse}} CBS functions
-- [ ] T051 [US3] Create multilingual creator notes handler with locale detection
-- [ ] T052 [US3] Add fallback to English version for missing locales
-- [ ] T053 [US3] Integrate CBS extension with template engine rendering
-- [ ] T054 [US3] Add validation for CBS syntax and function parameters
-- [ ] T055 [US3] Add comprehensive test cases for all CBS functions
-- [ ] T056 [US3] Add error messages for invalid CBS syntax
+- [x] T045 [P] [US3] Implement nickname placeholder resolution ({{char}}, {{<char>}}, {{<bot>}})
+- [x] T046 [P] [US3] Implement {{random}} CBS function with comma-separated values
+- [x] T047 [P] [US3] Implement {{pick}} CBS function for deterministic random
+- [x] T048 [P] [US3] Implement {{roll}} CBS function for random numbers (1-N or dN)
+- [x] T049 [P] [US3] Implement {{// comment}} and {{comment:}} CBS syntax
+- [x] T050 [P] [US3] Implement {{hidden_key}} and {{reverse}} CBS functions
+- [x] T051 [US3] Create multilingual creator notes handler with locale detection
+- [x] T052 [US3] Add fallback to English version for missing locales
+- [x] T053 [US3] Integrate CBS extension with template engine rendering
+- [x] T054 [US3] Add validation for CBS syntax and function parameters
+- [x] T055 [US3] Add comprehensive test cases for all CBS functions
+- [x] T056 [US3] Add error messages for invalid CBS syntax
 
 ### Backward Compatibility (FR-011)
 
