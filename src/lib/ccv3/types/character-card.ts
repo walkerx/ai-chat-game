@@ -71,6 +71,12 @@ export interface Lorebook {
   entries: LorebookEntry[]
 }
 
+/**
+ * Character Book - Lorebook embedded within a character card
+ * This is an alias for Lorebook to provide semantic clarity
+ */
+export type CharacterBook = Lorebook
+
 export interface LorebookEntry {
   // Core fields
   keys: string[]
@@ -417,3 +423,67 @@ export const isLorebookEntry = (obj: unknown): obj is LorebookEntry => {
     'enabled' in obj
   )
 }
+
+// ============================================================================
+// Character Book Management Types
+// ============================================================================
+
+export interface CharacterBookRegistry {
+  registerCharacterBook(characterId: string, book: CharacterBook): void
+  unregisterCharacterBook(characterId: string): void
+  getCharacterBook(characterId: string): CharacterBook | undefined
+  listCharacterBooks(): string[]
+  clearRegistry(): void
+  getBookCount(): number
+}
+
+export interface GlobalLorebookManager {
+  addGlobalEntry(entry: LorebookEntry): void
+  removeGlobalEntry(id: string | number): void
+  getGlobalEntries(): LorebookEntry[]
+  clearGlobalEntries(): void
+  getGlobalEntryCount(): number
+  hasEntry(id: string | number): boolean
+}
+
+export interface CharacterBookLifecycle {
+  loadBook(characterId: string, card: CharacterCardV3): Promise<CharacterBook>
+  unloadBook(characterId: string): void
+  updateBook(characterId: string, updates: Partial<CharacterBook>): void
+  reloadBook(characterId: string, card: CharacterCardV3): Promise<CharacterBook>
+  isBookLoaded(characterId: string): boolean
+  getLoadedBooks(): string[]
+}
+
+export interface CharacterBookMemoryStats {
+  totalBooks: number
+  totalEntries: number
+  totalTokens: number
+  memoryUsageBytes: number
+  bookDetails: Array<{
+    characterId: string
+    entryCount: number
+    tokenCount: number
+    memoryBytes: number
+    lastAccessed: number
+  }>
+}
+
+export interface CharacterBookMemoryManager {
+  getMemoryStats(): CharacterBookMemoryStats
+  setMemoryLimit(bytes: number): void
+  cleanupUnusedBooks(maxAgeMs?: number): void
+  getMemoryLimit(): number
+  isUnderMemoryLimit(): boolean
+  forceCleanup(): void
+}
+
+// ============================================================================
+// Constants
+// ============================================================================
+
+export const DEFAULT_CHARACTER_BOOK_SCAN_DEPTH = 10
+export const DEFAULT_CHARACTER_BOOK_TOKEN_BUDGET = 2000
+export const DEFAULT_CHARACTER_BOOK_MEMORY_LIMIT = 50 * 1024 * 1024 // 50MB
+export const DEFAULT_CHARACTER_BOOK_CLEANUP_AGE = 30 * 60 * 1000 // 30 minutes
+

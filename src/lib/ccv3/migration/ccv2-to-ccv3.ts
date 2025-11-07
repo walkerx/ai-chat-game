@@ -285,7 +285,7 @@ export function migrateToCCV3(
       migration_options: opts
     }
 
-    migratedData['data']['extensions'] = extensions
+    ;(migratedData as any)['data']['extensions'] = extensions
 
     // Validate extensions if requested
     if (opts.validateExtensions) {

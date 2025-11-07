@@ -341,10 +341,10 @@
 
 ### Backward Compatibility (FR-011)
 
-- [ ] T056a [P] [US3] Create extensions field type and validation in src/lib/ccv3/types/extensions.ts
-- [ ] T056b [US3] Implement backward compatibility handler in src/lib/ccv3/validation/compat.ts
-- [ ] T056c [US3] Add migration utilities for CCV2 to CCV3 conversion in src/lib/ccv3/migration/ccv2-to-ccv3.ts
-- [ ] T056d [US3] Add backward compatibility tests in tests/integration/test-backward-compat.ts
+- [x] T056a [P] [US3] Create extensions field type and validation in src/lib/ccv3/types/extensions.ts
+- [x] T056b [US3] Implement backward compatibility handler in src/lib/ccv3/validation/compat.ts
+- [x] T056c [US3] Add migration utilities for CCV2 to CCV3 conversion in src/lib/ccv3/migration/ccv2-to-ccv3.ts
+- [x] T056d [US3] Add backward compatibility tests in tests/integration/test-backward-compat.ts
 
 **Checkpoint**: At this point, all CCV3 core features are functional - P1 stories complete
 
@@ -358,29 +358,29 @@
 
 ### Tests for User Story 4
 
-- [ ] T057 [P] [US4] Contract test for lorebook matching engine in tests/contract/test-lorebook-matcher.ts
-- [ ] T058 [P] [US4] Contract test for decorator parser in tests/contract/test-decorators.ts
-- [ ] T059 [P] [US4] Integration test for lorebook injection in tests/integration/test-lorebook-injection.ts
+- [x] T057 [P] [US4] Contract test for lorebook matching engine in tests/contract/test-lorebook-matcher.ts
+- [x] T058 [P] [US4] Contract test for decorator parser in tests/contract/test-decorators.ts
+- [x] T059 [P] [US4] Integration test for lorebook injection in tests/integration/test-lorebook-injection.ts
 
 ### Implementation for User Story 4
 
-- [ ] T060 [P] [US4] Create lorebook entry type in src/lib/ccv3/lorebook/types.ts
-- [ ] T061 [P] [US4] Create matching context type in src/lib/ccv3/lorebook/types.ts
-- [ ] T062 [P] [US4] Implement comprehensive decorator parser in src/lib/ccv3/lorebook/decorators.ts
+- [x] T060 [P] [US4] Create lorebook entry type in src/lib/ccv3/lorebook/types.ts
+- [x] T061 [P] [US4] Create matching context type in src/lib/ccv3/lorebook/types.ts
+- [x] T062 [P] [US4] Implement comprehensive decorator parser in src/lib/ccv3/lorebook/decorators.ts
   // Must support: @@depth, @@instruct_depth, @@activate_after, @@position, @@is_greeting, @@last_activate,
   // @@display_depth, @@order, @@always_display, @@constant, @@force_insert, @@percent
-- [ ] T062a [P] [US4] Add comprehensive decorator validation in src/lib/ccv3/validation/decorators.ts
-- [ ] T062b [P] [US4] Create decorator test suite in tests/contract/test-all-decorators.ts
-- [ ] T063 [P] [US4] Implement lorebook matcher in src/lib/ccv3/lorebook/matcher.ts (key matching, regex support)
-- [ ] T064 [P] [US4] Implement token budget calculator with priority-based eviction
-- [ ] T065 [P] [US4] Implement scan depth logic for chat message analysis
-- [ ] T066 [P] [US4] Implement entry sorting by insertion_order
-- [ ] T067 [P] [US4] Add regex pattern matching support (use_regex flag)
-- [ ] T068 [P] [US4] Add case-sensitive matching option
-- [ ] T069 [US4] Create lorebook update interface in src/lib/ccv3/lorebook/index.ts
-- [ ] T070 [US4] Integrate lorebook matching with template engine rendering
-- [ ] T071 [US4] Add performance optimization with caching for matching results
-- [ ] T072 [US4] Add error handling for invalid regex patterns and malformed entries
+- [x] T062a [P] [US4] Add comprehensive decorator validation in src/lib/ccv3/validation/decorators.ts
+- [x] T062b [P] [US4] Create decorator test suite in tests/contract/test-all-decorators.ts
+- [x] T063 [P] [US4] Implement lorebook matcher in src/lib/ccv3/lorebook/matcher.ts (key matching, regex support)
+- [x] T064 [P] [US4] Implement token budget calculator with priority-based eviction
+- [x] T065 [P] [US4] Implement scan depth logic for chat message analysis
+- [x] T066 [P] [US4] Implement entry sorting by insertion_order
+- [x] T067 [P] [US4] Add regex pattern matching support (use_regex flag)
+- [x] T068 [P] [US4] Add case-sensitive matching option
+- [x] T069 [US4] Create lorebook update interface in src/lib/ccv3/lorebook/index.ts
+- [x] T070 [US4] Integrate lorebook matching with template engine rendering
+- [x] T071 [US4] Add performance optimization with caching for matching results
+- [x] T072 [US4] Add error handling for invalid regex patterns and malformed entries
 
 **Checkpoint**: At this point, User Story 4 should be fully functional - dynamic lorebook management working
 
@@ -394,24 +394,24 @@
 
 ### Tests for User Story 5
 
-- [ ] T073 [P] [US5] Contract test for character book in tests/contract/test-character-book.ts
-- [ ] T074 [P] [US5] Integration test for lorebook stacking in tests/integration/test-lorebook-stacking.ts
+- [x] T073 [P] [US5] Contract test for character book in tests/contract/test-character-book.test.ts
+- [x] T074 [P] [US5] Integration test for lorebook stacking in tests/integration/test-lorebook-stacking.test.ts
 
 ### Implementation for User Story 5
 
-- [ ] T075 [P] [US5] Create character book type in src/lib/ccv3/types/character-card.ts
-- [ ] T076 [P] [US5] Create global lorebook manager in src/lib/ccv3/lorebook/global.ts
-- [ ] T077 [P] [US5] Implement lorebook stacking logic (character book + global)
-- [ ] T078 [P] [US5] Implement insertion order merge for stacked lorebooks
-- [ ] T079 [P] [US5] Add support for constant=true entries (always included)
-- [ ] T080 [P] [US5] Add character book lifecycle management (load/update/unload)
-- [ ] T081 [US5] Integrate character book with character card parser (US1)
-- [ ] T082 [US5] Add validation for character book entries on card load
-- [ ] T083 [US5] Create lorebook registry for managing multiple character books
-- [ ] T084 [US5] Add memory management for character book instances
-- [ ] T085 [US5] Create API for registering/unregistering global lorebooks
+- [x] T075 [P] [US5] Create character book type in src/lib/ccv3/types/character-card.ts
+- [x] T076 [P] [US5] Create global lorebook manager in src/lib/ccv3/lorebook/global.ts
+- [x] T077 [P] [US5] Implement lorebook stacking logic (character book + global)
+- [x] T078 [P] [US5] Implement insertion order merge for stacked lorebooks
+- [x] T079 [P] [US5] Add support for constant=true entries (always included)
+- [x] T080 [P] [US5] Add character book lifecycle management (load/update/unload)
+- [x] T081 [US5] Integrate character book with character card parser (US1)
+- [x] T082 [US5] Add validation for character book entries on card load
+- [x] T083 [US5] Create lorebook registry for managing multiple character books
+- [x] T084 [US5] Add memory management for character book instances
+- [x] T085 [US5] Create API for registering/unregistering global lorebooks
 
-**Checkpoint**: At this point, User Story 5 should be fully functional - character book integration working
+**Checkpoint**: At this point, User Story 5 should be fully functional - character book integration working ✅
 
 ---
 
