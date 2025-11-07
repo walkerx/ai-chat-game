@@ -35,8 +35,8 @@ export class LRUCache {
   private maxSize: number
   private currentSize: number = 0
   private cache: Map<string, LRUCacheEntry<BaseAsset>> = new Map()
-  private head: LRUCacheEntry<BaseAsset> | null = null
-  private tail: LRUCacheEntry<BaseAsset> | null = null
+  private head: LRUCacheEntry<BaseAsset> | undefined = undefined
+  private tail: LRUCacheEntry<BaseAsset> | undefined = undefined
   private accessCount: number = 0
   private hitCount: number = 0
   private missCount: number = 0
@@ -45,21 +45,18 @@ export class LRUCache {
     this.maxEntries = config.maxEntries || 1000
     this.maxSize = config.maxSize || 50 * 1024 * 1024 // 50MB
 
-    logger.debug('Initialized LRU cache', {
-      maxEntries: this.maxEntries,
-      maxSize: this.maxSize
-    })
+    logger.debug({ maxEntries: this.maxEntries, maxSize: this.maxSize }, 'Initialized LRU cache')
   }
 
   /**
    * Get an asset from cache
    */
-  get(uri: AssetURI): BaseAsset | null {
+  get(uri: AssetURI): BaseAsset | undefined {
     const entry = this.cache.get(uri)
 
     if (!entry) {
       this.missCount++
-      return null
+      return undefined
     }
 
     // Update access metadata
@@ -99,8 +96,8 @@ export class LRUCache {
         asset,
         accessCount: 1,
         lastAccessed: Date.now(),
-        previous: null,
-        next: null,
+        previous: undefined,
+        next: undefined,
         size: asset.size
       }
 
@@ -146,8 +143,8 @@ export class LRUCache {
    */
   clear(): void {
     this.cache.clear()
-    this.head = null
-    this.tail = null
+    this.head = undefined
+    this.tail = undefined
     this.currentSize = 0
     this.accessCount = 0
     this.hitCount = 0
@@ -203,11 +200,11 @@ export class LRUCache {
       // First entry
       this.head = entry
       this.tail = entry
-      entry.previous = null
-      entry.next = null
+      entry.previous = undefined
+      entry.next = undefined
     } else {
       // Add to head
-      entry.previous = null
+      entry.previous = undefined
       entry.next = this.head
       this.head.previous = entry
       this.head = entry
@@ -232,8 +229,8 @@ export class LRUCache {
       this.tail = entry.previous
     }
 
-    entry.previous = null
-    entry.next = null
+    entry.previous = undefined
+    entry.next = undefined
   }
 
   /**
@@ -261,7 +258,7 @@ export class LRUCache {
     this.cache.delete(evicted.key)
     this.currentSize -= evicted.size
 
-    logger.debug('Evicted LRU cache entry', { key: evicted.key, size: evicted.size })
+    logger.debug({ key: evicted.key, size: evicted.size }, 'Evicted LRU cache entry')
   }
 
   /**
@@ -314,11 +311,11 @@ export class TTLCache {
       this.cleanupExpired()
     }, 60000) // Cleanup every minute
 
-    logger.debug('Initialized TTL cache', {
+    logger.debug({
       maxEntries: this.maxEntries,
       maxSize: this.maxSize,
       defaultTTL: this.defaultTTL
-    })
+    }, 'Initialized TTL cache')
   }
 
   /**
@@ -333,19 +330,19 @@ export class TTLCache {
   /**
    * Get an asset from cache
    */
-  get(uri: AssetURI): BaseAsset | null {
+  get(uri: AssetURI): BaseAsset | undefined {
     const entry = this.cache.get(uri)
 
     if (!entry) {
       this.missCount++
-      return null
+      return undefined
     }
 
     // Check if expired
     if (Date.now() > entry.expiresAt) {
       this.delete(uri)
       this.missCount++
-      return null
+      return undefined
     }
 
     // Update access metadata
@@ -499,7 +496,7 @@ export class TTLCache {
     }
 
     if (cleaned > 0) {
-      logger.debug('Cleaned expired TTL cache entries', { count: cleaned })
+      logger.debug({ count: cleaned }, 'Cleaned expired TTL cache entries')
     }
 
     return cleaned
@@ -556,7 +553,7 @@ export class TTLCache {
       this.cache.delete(oldestUri)
       this.currentSize -= entry.size
 
-      logger.debug('Evicted TTL cache entry', { key: oldestUri, size: entry.size })
+      logger.debug({ key: oldestUri, size: entry.size }, 'Evicted TTL cache entry')
     }
   }
 
@@ -616,15 +613,15 @@ export class CombinedCache {
     this.lru = new LRUCache(cacheConfig)
     this.ttl = new TTLCache(cacheConfig)
 
-    logger.debug('Initialized combined cache', {
+    logger.debug({
       strategy: this.strategy
-    })
+    }, 'Initialized combined cache')
   }
 
   /**
    * Get an asset from cache
    */
-  get(uri: AssetURI): BaseAsset | null {
+  get(uri: AssetURI): BaseAsset | undefined {
     if (this.strategy === 'lru') {
       return this.lru.get(uri)
     } else if (this.strategy === 'ttl') {

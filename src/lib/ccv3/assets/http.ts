@@ -14,11 +14,13 @@ import type {
   BaseAsset,
   ImageAsset,
   AudioAsset,
-  AssetType,
   AssetLoadOptions,
   AssetLoadResult,
   AssetLoadError,
-  AssetLoader,
+  AssetLoader
+} from './types'
+import {
+  AssetType,
   ImageFormat,
   AudioFormat,
   isHttpURI,
@@ -103,12 +105,12 @@ export class HttpAssetLoader implements AssetLoader {
     this.maxCacheSize = opts.maxCacheSize || 50
     this.maxCacheTTL = opts.maxCacheTTL || 5 * 60 * 1000 // 5 minutes
 
-    logger.debug('Initialized HTTP/HTTPS asset loader', {
+    logger.debug({
       allowedDomainsCount: this.allowedDomains.size,
       blockedDomainsCount: this.blockedDomains.size,
       retryAttempts: this.retryAttempts,
       defaultTimeout: this.defaultTimeout
-    })
+    }, 'Initialized HTTP/HTTPS asset loader')
   }
 
   /**
@@ -135,7 +137,7 @@ export class HttpAssetLoader implements AssetLoader {
       ...options
     }
 
-    logger.debug('Loading HTTP/HTTPS asset', { uri })
+    logger.debug({ uri }, 'Loading HTTP/HTTPS asset')
 
     try {
       // Security check
@@ -152,7 +154,7 @@ export class HttpAssetLoader implements AssetLoader {
         const cached = this.getFromCache(uri)
         if (cached) {
           const loadTime = Date.now() - startTime
-          logger.debug('Loaded HTTP asset from cache', { uri, loadTime })
+          logger.debug({ uri, loadTime }, 'Loaded HTTP asset from cache')
 
           const asset = await this.createAssetFromResponse(uri, cached, opts.extractMetadata)
           if (asset) {
@@ -197,14 +199,14 @@ export class HttpAssetLoader implements AssetLoader {
 
       const loadTime = Date.now() - startTime
 
-      logger.info('Successfully loaded HTTP/HTTPS asset', {
+      logger.info({
         uri,
         size: asset.size,
         type: asset.type,
         contentType: response.contentType,
         loadTime,
         networkTime: loadTime // Approximate
-      })
+      }, 'Successfully loaded HTTP/HTTPS asset')
 
       return {
         success: true,
@@ -217,12 +219,12 @@ export class HttpAssetLoader implements AssetLoader {
       const errorCode = this.getErrorCode(error)
       const errorMessage = error instanceof Error ? error.message : 'Unknown error'
 
-      logger.error('Failed to load HTTP/HTTPS asset', {
+      logger.error({
         uri,
         error: errorMessage,
         code: errorCode,
         loadTime
-      })
+      }, 'Failed to load HTTP/HTTPS asset')
 
       return {
         success: false,
@@ -249,7 +251,7 @@ export class HttpAssetLoader implements AssetLoader {
       return []
     }
 
-    logger.debug('Preloading HTTP/HTTPS assets', { count: validUris.length })
+    logger.debug({ count: validUris.length }, 'Preloading HTTP/HTTPS assets')
 
     const results: AssetLoadResult[] = []
 
@@ -270,7 +272,7 @@ export class HttpAssetLoader implements AssetLoader {
             error: {
               code: 'PRELOAD_ERROR',
               message: result.reason?.message || 'Preload failed',
-              uri: 'unknown://', // Will be set if available
+              uri: '' as AssetURI, // Will be set if available
               recoverable: false
             },
             loadTime: 0,
@@ -280,11 +282,11 @@ export class HttpAssetLoader implements AssetLoader {
       }
     }
 
-    logger.debug('Preloading complete', {
+    logger.debug({
       total: uris.length,
       success: results.filter(r => r.success).length,
       failed: results.filter(r => !r.success).length
-    })
+    }, 'Preloading complete')
 
     return results
   }
@@ -314,7 +316,7 @@ export class HttpAssetLoader implements AssetLoader {
       const response = await this.makeRequest(url, config)
       return response.ok
     } catch (error) {
-      logger.debug('HTTP URI validation failed', { uri, error })
+      logger.debug({ uri, error }, 'HTTP URI validation failed')
       return false
     }
   }
@@ -348,7 +350,7 @@ export class HttpAssetLoader implements AssetLoader {
   clearCache(): void {
     const count = this.responseCache.size
     this.responseCache.clear()
-    logger.info('Cleared HTTP asset cache', { count })
+    logger.info({ count }, 'Cleared HTTP asset cache')
   }
 
   /**
@@ -356,7 +358,7 @@ export class HttpAssetLoader implements AssetLoader {
    */
   updateAllowedDomains(domains: string[]): void {
     this.allowedDomains = new Set(domains)
-    logger.info('Updated allowed domains', { count: domains.length })
+    logger.info({ count: domains.length }, 'Updated allowed domains')
   }
 
   /**
@@ -364,7 +366,7 @@ export class HttpAssetLoader implements AssetLoader {
    */
   updateBlockedDomains(domains: string[]): void {
     this.blockedDomains = new Set(domains)
-    logger.info('Updated blocked domains', { count: domains.length })
+    logger.info({ count: domains.length }, 'Updated blocked domains')
   }
 
   // =========================================================================
@@ -494,12 +496,12 @@ export class HttpAssetLoader implements AssetLoader {
 
         if (i < attempts - 1) {
           const delay = this.retryDelay * Math.pow(2, i) // Exponential backoff
-          logger.warn('HTTP request failed, retrying', {
+          logger.warn({
             uri: url.toString(),
             attempt: i + 1,
             maxAttempts: attempts,
             delay
-          })
+          }, 'HTTP request failed, retrying')
           await this.sleep(delay)
         }
       }

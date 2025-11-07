@@ -18,6 +18,7 @@ import { validateBackwardCompatibility, safeParseCompatibleCard } from './valida
 import { quickValidateCharacterCard } from './validation/validator'
 import { CCV3TemplateEngine } from './template'
 import type { TemplateRenderContext } from './types/context'
+import { CCV3AssetManager } from './assets'
 
 // Type for lorebook entries - simplified
 interface LorebookEntry {
@@ -35,13 +36,35 @@ export interface SystemConfiguration {
   enableCaching?: boolean
   cacheSize?: number
   maxCacheEntries?: number
+  assetManagerConfig?: {
+    maxEntries?: number
+    maxSize?: number
+    ttl?: number
+    maxConcurrentLoads?: number
+    retryAttempts?: number
+    retryDelay?: number
+    enableValidation?: boolean
+    enablePreloading?: boolean
+    enableMetrics?: boolean
+  }
   [key: string]: any
 }
 
 export const DEFAULT_CONFIG: Required<SystemConfiguration> = {
   enableCaching: true,
   cacheSize: 1024,
-  maxCacheEntries: 100
+  maxCacheEntries: 100,
+  assetManagerConfig: {
+    maxEntries: 1000,
+    maxSize: 50 * 1024 * 1024, // 50MB
+    ttl: 60 * 60 * 1000, // 1 hour
+    maxConcurrentLoads: 5,
+    retryAttempts: 3,
+    retryDelay: 1000,
+    enableValidation: true,
+    enablePreloading: true,
+    enableMetrics: true
+  }
 }
 
 // ============================================================================
@@ -125,6 +148,7 @@ export class CCV3System {
   private config: Required<SystemConfiguration>
   private loadedCards: Map<string, CharacterCardV3> = new Map()
   private templateEngine: CCV3TemplateEngine
+  private assetManager: CCV3AssetManager
   private eventEmitter: EventEmitter
   private initialized: boolean = false
   private templateCache: Map<string, any> = new Map()
@@ -139,6 +163,7 @@ export class CCV3System {
       cacheSize: this.config.cacheSize,
       maxCacheEntries: this.config.maxCacheEntries
     })
+    this.assetManager = new CCV3AssetManager(this.config.assetManagerConfig)
     this.eventEmitter = new EventEmitter()
   }
 
@@ -149,6 +174,9 @@ export class CCV3System {
     if (this.initialized) {
       return
     }
+
+    // Initialize asset manager
+    await this.assetManager.initialize()
 
     // Template engine is already initialized in constructor
     this.initialized = true
@@ -346,34 +374,27 @@ export class CCV3System {
    */
   async getAsset(uri: string): Promise<AssetGetResult> {
     try {
-      // For now, return a placeholder implementation
-      // In a full implementation, this would handle:
-      // - embedded:// URIs (from card data)
-      // - ccdefault:// URIs (default assets)
-      // - http:// and https:// URLs
-      // - data: URIs
+      if (!this.initialized) {
+        await this.init()
+      }
 
-      if (uri.startsWith('data:')) {
-        // Data URI - extract the data
-        const matches = uri.match(/^data:(.+);base64,(.+)$/)
-        if (matches) {
-          const contentType = matches[1]
-          const data = Buffer.from(matches[2], 'base64')
-          return {
-            success: true,
-            data,
-            contentType,
-            mimeType: contentType
-          }
+      // Use the asset manager to get the asset
+      const asset = await this.assetManager.getAsset(uri)
+
+      if (asset) {
+        return {
+          success: true,
+          data: Buffer.from(asset.data),
+          contentType: asset.metadata?.mimeType || 'application/octet-stream',
+          mimeType: asset.metadata?.mimeType || 'application/octet-stream'
         }
       }
 
-      // For other URIs, we'd implement actual asset loading
       return {
         success: false,
         error: {
           code: 'ASSET_NOT_FOUND',
-          message: `Asset URI not supported: ${uri}`
+          message: `Asset not found: ${uri}`
         }
       }
 
@@ -488,6 +509,9 @@ export class CCV3System {
    * Destroy/cleanup the system
    */
   async destroy(): Promise<void> {
+    // Shutdown asset manager
+    await this.assetManager.shutdown()
+
     this.loadedCards.clear()
     this.templateCache.clear()
     this.eventEmitter.removeAllListeners()

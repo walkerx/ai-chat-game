@@ -253,7 +253,13 @@ export interface BaseMetadata {
   loadedAt: number
   loadTime: number
   cacheHit: boolean
+  mimeType?: string
 }
+
+/**
+ * Union type for all asset metadata
+ */
+export type AssetMetadata = BaseMetadata | ImageMetadata | AudioMetadata
 
 /**
  * Image metadata

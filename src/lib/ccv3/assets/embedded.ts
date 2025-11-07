@@ -14,20 +14,22 @@ import type {
   BaseAsset,
   ImageAsset,
   AudioAsset,
-  AssetType,
   AssetLoadOptions,
   AssetLoadResult,
   AssetLoadError,
   AssetLoader,
-  ImageFormat,
-  AudioFormat,
   ImageMetadata,
   AudioMetadata,
   AssetMetrics,
+  ASSET_EXTENSIONS
+} from './types'
+import {
+  AssetType,
+  ImageFormat,
+  AudioFormat,
   getFileExtension,
   getAssetTypeFromExtension,
-  isEmbeddedURI,
-  ASSET_EXTENSIONS
+  isEmbeddedURI
 } from './types'
 
 // Configure logger
@@ -70,10 +72,10 @@ export class EmbeddedAssetLoader implements AssetLoader {
     this.defaultMaxCacheSize = opts.maxCacheSize || this.defaultMaxCacheSize
     this.defaultCacheTTL = opts.cacheTTL || this.defaultCacheTTL
 
-    logger.debug('Initialized embedded asset loader', {
+    logger.debug({
       maxCacheSize: this.defaultMaxCacheSize,
       cacheTTL: this.defaultCacheTTL
-    })
+    }, 'Initialized embedded asset loader')
   }
 
   /**
@@ -98,7 +100,7 @@ export class EmbeddedAssetLoader implements AssetLoader {
       ...options
     }
 
-    logger.debug('Loading embedded asset', { uri })
+    logger.debug({ uri }, 'Loading embedded asset')
 
     try {
       // Parse the embedded URI to get the path within the archive
@@ -131,12 +133,12 @@ export class EmbeddedAssetLoader implements AssetLoader {
 
       const loadTime = Date.now() - startTime
 
-      logger.debug('Successfully loaded embedded asset', {
+      logger.debug({
         uri,
         size: asset.size,
         type: asset.type,
         loadTime
-      })
+      }, 'Successfully loaded embedded asset')
 
       return {
         success: true,
@@ -149,12 +151,12 @@ export class EmbeddedAssetLoader implements AssetLoader {
       const errorCode = this.getErrorCode(error)
       const errorMessage = error instanceof Error ? error.message : 'Unknown error'
 
-      logger.error('Failed to load embedded asset', {
+      logger.error({
         uri,
         error: errorMessage,
         code: errorCode,
         loadTime
-      })
+      }, 'Failed to load embedded asset')
 
       return {
         success: false,
@@ -181,7 +183,7 @@ export class EmbeddedAssetLoader implements AssetLoader {
       return []
     }
 
-    logger.debug('Preloading embedded assets', { count: validUris.length })
+    logger.debug({ count: validUris.length }, 'Preloading embedded assets')
 
     // Group URIs by CHARX archive for efficient loading
     const archiveGroups = this.groupByArchive(validUris)
@@ -202,11 +204,11 @@ export class EmbeddedAssetLoader implements AssetLoader {
       }
     }
 
-    logger.debug('Preloading complete', {
+    logger.debug({
       total: uris.length,
       success: results.filter(r => r.success).length,
       failed: results.filter(r => !r.success).length
-    })
+    }, 'Preloading complete')
 
     return results
   }
@@ -232,7 +234,7 @@ export class EmbeddedAssetLoader implements AssetLoader {
 
       return !!zipObject
     } catch (error) {
-      logger.debug('Embedded URI validation failed', { uri, error })
+      logger.debug({ uri, error }, 'Embedded URI validation failed')
       return false
     }
   }
@@ -255,7 +257,7 @@ export class EmbeddedAssetLoader implements AssetLoader {
   clearCache(): void {
     const count = this.archiveCache.size
     this.archiveCache.clear()
-    logger.info('Cleared embedded asset cache', { count })
+    logger.info({ count }, 'Cleared embedded asset cache')
   }
 
   // =========================================================================
@@ -299,11 +301,13 @@ export class EmbeddedAssetLoader implements AssetLoader {
     }
 
     // Load the archive
-    logger.debug('Loading CHARX archive', { charxPath })
+    logger.debug({ charxPath }, 'Loading CHARX archive')
 
     try {
       // Read and parse the ZIP file
-      const zip = await JSZip.loadAsync(await Bun.file(charxPath).arrayBuffer())
+      const fs = await import('fs/promises')
+      const zipData = await fs.readFile(charxPath)
+      const zip = await JSZip.loadAsync(zipData)
 
       // Build file map for fast lookups
       const fileMap = new Map<string, JSZip.JSZipObject>()
@@ -535,7 +539,7 @@ export class EmbeddedAssetLoader implements AssetLoader {
       const oldestKey = this.findOldestCacheEntry()
       if (oldestKey) {
         this.archiveCache.delete(oldestKey)
-        logger.debug('Evicted archive from cache', { charxPath: oldestKey })
+        logger.debug({ charxPath: oldestKey }, 'Evicted archive from cache')
       }
     }
 

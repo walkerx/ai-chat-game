@@ -81,9 +81,9 @@ export class CCV3AssetManager implements AssetManager {
     // Initialize metrics
     this.metrics = this.createMetricsAggregator()
 
-    logger.info('Initialized CCV3 Asset Manager', {
+    logger.info({
       config: this.config
-    })
+    }, 'Initialized CCV3 Asset Manager')
   }
 
   /**
@@ -101,9 +101,9 @@ export class CCV3AssetManager implements AssetManager {
       if ('initialize' in loader && typeof loader.initialize === 'function') {
         try {
           await (loader as any).initialize()
-          logger.debug('Initialized loader', { scheme })
+          logger.debug({ scheme }, 'Initialized loader')
         } catch (error) {
-          logger.error('Failed to initialize loader', { scheme, error })
+          logger.error({ scheme, error }, 'Failed to initialize loader')
         }
       }
     }
@@ -130,9 +130,9 @@ export class CCV3AssetManager implements AssetManager {
       if ('shutdown' in loader && typeof loader.shutdown === 'function') {
         try {
           await (loader as any).shutdown()
-          logger.debug('Shutdown loader', { scheme })
+          logger.debug({ scheme }, 'Shutdown loader')
         } catch (error) {
-          logger.error('Failed to shutdown loader', { scheme, error })
+          logger.error({ scheme, error }, 'Failed to shutdown loader')
         }
       }
     }
@@ -151,9 +151,9 @@ export class CCV3AssetManager implements AssetManager {
     const asset = this.cache.get(uri) as T | null
 
     if (asset) {
-      logger.debug('Cache hit', { uri, type: asset.type, size: asset.size })
+      logger.debug({ uri, type: asset.type, size: asset.size }, 'Cache hit')
     } else {
-      logger.debug('Cache miss', { uri })
+      logger.debug({ uri }, 'Cache miss')
     }
 
     return asset
@@ -201,13 +201,13 @@ export class CCV3AssetManager implements AssetManager {
     // Record the load start
     this.recordLoadStart(uri)
 
-    logger.debug('Loading asset', { uri, options: opts })
+    logger.debug({ uri, options: opts }, 'Loading asset')
 
     try {
       // Get the appropriate loader
       const loader = this.getLoaderForUri(uri)
       if (!loader) {
-        return this.createErrorResult(uri, 'NO_LOADER', 'No loader available for this URI scheme')
+        return this.createErrorResult<T>(uri, 'NO_LOADER', 'No loader available for this URI scheme')
       }
 
       // Load using the loader
@@ -233,7 +233,7 @@ export class CCV3AssetManager implements AssetManager {
         this.cache.set(uri, result.asset)
       }
 
-      logger.info('Asset loaded', {
+      logger.info({
         uri,
         success: result.success,
         type: result.asset?.type,
@@ -245,7 +245,7 @@ export class CCV3AssetManager implements AssetManager {
       return result as AssetLoadResult<T>
     } catch (error) {
       const loadTime = Date.now() - startTime
-      logger.error('Asset loading failed', { uri, error })
+      logger.error({ uri, error }, 'Asset loading failed')
 
       return {
         success: false,
@@ -277,7 +277,7 @@ export class CCV3AssetManager implements AssetManager {
       return []
     }
 
-    logger.info('Preloading assets', { count: validUris.length })
+    logger.info({ count: validUris.length }, 'Preloading assets')
 
     const results: AssetLoadResult[] = []
 
@@ -298,7 +298,7 @@ export class CCV3AssetManager implements AssetManager {
             error: {
               code: 'PRELOAD_ERROR',
               message: result.reason?.message || 'Preload failed',
-              uri: 'unknown://',
+              uri: '' as AssetURI,
               recoverable: false
             },
             loadTime: 0,
@@ -311,7 +311,7 @@ export class CCV3AssetManager implements AssetManager {
     const successCount = results.filter(r => r.success).length
     const failCount = results.length - successCount
 
-    logger.info('Preloading complete', { total: uris.length, success: successCount, failed: failCount })
+    logger.info({ total: uris.length, success: successCount, failed: failCount }, 'Preloading complete')
 
     return results
   }
@@ -428,7 +428,7 @@ export class CCV3AssetManager implements AssetManager {
    */
   cacheAsset(uri: AssetURI, asset: BaseAsset): void {
     this.cache.set(uri, asset)
-    logger.debug('Asset manually cached', { uri, type: asset.type, size: asset.size })
+    logger.debug({ uri, type: asset.type, size: asset.size }, 'Asset manually cached')
   }
 
   /**
@@ -436,7 +436,7 @@ export class CCV3AssetManager implements AssetManager {
    */
   removeFromCache(uri: AssetURI): void {
     this.cache.delete(uri)
-    logger.debug('Asset removed from cache', { uri })
+    logger.debug({ uri }, 'Asset removed from cache')
   }
 
   /**
@@ -521,7 +521,7 @@ export class CCV3AssetManager implements AssetManager {
    */
   updateConfig(config: Partial<AssetManagerConfig>): void {
     this.config = { ...this.config, ...config }
-    logger.info('Configuration updated', { config: this.config })
+    logger.info({ config: this.config }, 'Configuration updated')
   }
 
   /**
@@ -536,7 +536,7 @@ export class CCV3AssetManager implements AssetManager {
    */
   registerCharxArchive(characterId: string, charxPath: string): void {
     this.charxArchives.set(characterId, charxPath)
-    logger.info('Registered CHARX archive', { characterId, charxPath })
+    logger.info({ characterId, charxPath }, 'Registered CHARX archive')
   }
 
   /**
@@ -544,7 +544,7 @@ export class CCV3AssetManager implements AssetManager {
    */
   unregisterCharxArchive(characterId: string): void {
     this.charxArchives.delete(characterId)
-    logger.info('Unregistered CHARX archive', { characterId })
+    logger.info({ characterId }, 'Unregistered CHARX archive')
   }
 
   /**
@@ -586,9 +586,9 @@ export class CCV3AssetManager implements AssetManager {
     })
     this.loaders.set('data', dataLoader)
 
-    logger.debug('Initialized asset loaders', {
+    logger.debug({
       loaders: Array.from(this.loaders.keys())
-    })
+    }, 'Initialized asset loaders')
   }
 
   /**
@@ -606,11 +606,11 @@ export class CCV3AssetManager implements AssetManager {
   /**
    * Create an error result
    */
-  private createErrorResult(
+  private createErrorResult<T extends BaseAsset = BaseAsset>(
     uri: AssetURI,
     code: string,
     message: string
-  ): AssetLoadResult {
+  ): AssetLoadResult<T> {
     return {
       success: false,
       error: {
@@ -621,7 +621,7 @@ export class CCV3AssetManager implements AssetManager {
       },
       loadTime: 0,
       cacheHit: false
-    }
+    } as AssetLoadResult<T>
   }
 
   /**
@@ -665,7 +665,7 @@ export class CCV3AssetManager implements AssetManager {
     return {
       recordMetric: (metric: AssetMetrics) => {
         // TODO: Implement metrics aggregation
-        logger.debug('Recorded metric', { metric })
+        logger.debug({ metric }, 'Recorded metric')
       },
       getAverageLoadTime: () => 0,
       getCacheHitRate: () => 0,

@@ -14,18 +14,20 @@ import type {
   BaseAsset,
   ImageAsset,
   AudioAsset,
-  AssetType,
   AssetLoadOptions,
   AssetLoadResult,
   AssetLoadError,
   AssetLoader,
+  CharacterAssetType,
+  ASSET_EXTENSIONS
+} from './types'
+import {
+  AssetType,
   ImageFormat,
   AudioFormat,
-  CharacterAssetType,
   getFileExtension,
   getAssetTypeFromExtension,
-  isCcDefaultURI,
-  ASSET_EXTENSIONS
+  isCcDefaultURI
 } from './types'
 
 // Configure logger
@@ -152,12 +154,12 @@ export class CcDefaultAssetLoader implements AssetLoader {
     this.maxCacheSize = options?.maxCacheSize || 10 * 1024 * 1024 // 10MB
     this.maxCacheEntries = options?.maxCacheEntries || 100
 
-    logger.debug('Initialized CC default asset loader', {
+    logger.debug({
       assetBasePath: this.assetBasePath,
       maxCacheSize: this.maxCacheSize,
       maxCacheEntries: this.maxCacheEntries,
       assetCount: Object.keys(this.manifest).length
-    })
+    }, 'Initialized CC default asset loader')
   }
 
   /**
@@ -182,7 +184,7 @@ export class CcDefaultAssetLoader implements AssetLoader {
       ...options
     }
 
-    logger.debug('Loading CC default asset', { uri })
+    logger.debug({ uri }, 'Loading CC default asset')
 
     try {
       // Parse the URI to get the asset key
@@ -200,7 +202,7 @@ export class CcDefaultAssetLoader implements AssetLoader {
       const cached = this.getFromCache(uri)
       if (cached) {
         const loadTime = Date.now() - startTime
-        logger.debug('Loaded default asset from cache', { uri, loadTime })
+        logger.debug({ uri, loadTime }, 'Loaded default asset from cache')
 
         return {
           success: true,
@@ -237,13 +239,13 @@ export class CcDefaultAssetLoader implements AssetLoader {
 
       const loadTime = Date.now() - startTime
 
-      logger.debug('Successfully loaded CC default asset', {
+      logger.debug({
         uri,
         filePath,
         size: asset.size,
         type: asset.type,
         loadTime
-      })
+      }, 'Successfully loaded CC default asset')
 
       return {
         success: true,
@@ -256,12 +258,12 @@ export class CcDefaultAssetLoader implements AssetLoader {
       const errorCode = this.getErrorCode(error)
       const errorMessage = error instanceof Error ? error.message : 'Unknown error'
 
-      logger.error('Failed to load CC default asset', {
+      logger.error({
         uri,
         error: errorMessage,
         code: errorCode,
         loadTime
-      })
+      }, 'Failed to load CC default asset')
 
       return {
         success: false,
@@ -288,7 +290,7 @@ export class CcDefaultAssetLoader implements AssetLoader {
       return []
     }
 
-    logger.debug('Preloading CC default assets', { count: validUris.length })
+    logger.debug({ count: validUris.length }, 'Preloading CC default assets')
 
     const results: AssetLoadResult[] = []
 
@@ -298,11 +300,11 @@ export class CcDefaultAssetLoader implements AssetLoader {
 
     results.push(...loadedResults)
 
-    logger.debug('Preloading complete', {
+    logger.debug({
       total: uris.length,
       success: results.filter(r => r.success).length,
       failed: results.filter(r => !r.success).length
-    })
+    }, 'Preloading complete')
 
     return results
   }
@@ -374,7 +376,7 @@ export class CcDefaultAssetLoader implements AssetLoader {
     const count = this.assetCache.size
     this.assetCache.clear()
     this.lastAccessed.clear()
-    logger.info('Cleared CC default asset cache', { count })
+    logger.info({ count }, 'Cleared CC default asset cache')
   }
 
   /**
@@ -382,9 +384,9 @@ export class CcDefaultAssetLoader implements AssetLoader {
    */
   updateManifest(manifest: DefaultAssetManifest): void {
     this.manifest = { ...this.manifest, ...manifest }
-    logger.info('Updated CC default asset manifest', {
+    logger.info({
       totalAssets: Object.keys(this.manifest).length
-    })
+    }, 'Updated CC default asset manifest')
   }
 
   // =========================================================================
@@ -572,7 +574,7 @@ export class CcDefaultAssetLoader implements AssetLoader {
     if (oldestUri) {
       this.assetCache.delete(oldestUri)
       this.lastAccessed.delete(oldestUri)
-      logger.debug('Evicted default asset from cache', { uri: oldestUri })
+      logger.debug({ uri: oldestUri }, 'Evicted default asset from cache')
     }
   }
 

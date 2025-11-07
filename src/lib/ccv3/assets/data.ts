@@ -12,19 +12,21 @@ import type {
   BaseAsset,
   ImageAsset,
   AudioAsset,
-  AssetType,
   AssetLoadOptions,
   AssetLoadResult,
   AssetLoadError,
   AssetLoader,
+  DataUriMetadata,
+  ASSET_EXTENSIONS
+} from './types'
+import {
+  AssetType,
   ImageFormat,
   AudioFormat,
-  DataUriMetadata,
   isDataURI,
   getFileExtension,
   getAssetTypeFromExtension,
-  MAX_DATA_URI_SIZE,
-  ASSET_EXTENSIONS
+  MAX_DATA_URI_SIZE
 } from './types'
 
 // Configure logger
@@ -54,9 +56,9 @@ export class DataUriAssetLoader implements AssetLoader {
   }) {
     this.maxDataUriSize = options?.maxDataUriSize || MAX_DATA_URI_SIZE
 
-    logger.debug('Initialized data URI asset loader', {
+    logger.debug({
       maxDataUriSize: this.maxDataUriSize
-    })
+    }, 'Initialized data URI asset loader')
   }
 
   /**
@@ -81,7 +83,7 @@ export class DataUriAssetLoader implements AssetLoader {
       ...options
     }
 
-    logger.debug('Loading data URI asset', { uri })
+    logger.debug({ uri }, 'Loading data URI asset')
 
     try {
       // Parse the data URI
@@ -112,13 +114,13 @@ export class DataUriAssetLoader implements AssetLoader {
 
       const loadTime = Date.now() - startTime
 
-      logger.debug('Successfully loaded data URI asset', {
+      logger.debug({
         uri,
         size: asset.size,
         type: asset.type,
         mimeType: parsed.mimeType,
         loadTime
-      })
+      }, 'Successfully loaded data URI asset')
 
       return {
         success: true,
@@ -131,12 +133,12 @@ export class DataUriAssetLoader implements AssetLoader {
       const errorCode = this.getErrorCode(error)
       const errorMessage = error instanceof Error ? error.message : 'Unknown error'
 
-      logger.error('Failed to load data URI asset', {
+      logger.error({
         uri,
         error: errorMessage,
         code: errorCode,
         loadTime
-      })
+      }, 'Failed to load data URI asset')
 
       return {
         success: false,
@@ -163,7 +165,7 @@ export class DataUriAssetLoader implements AssetLoader {
       return []
     }
 
-    logger.debug('Preloading data URI assets', { count: validUris.length })
+    logger.debug({ count: validUris.length }, 'Preloading data URI assets')
 
     const results: AssetLoadResult[] = []
 
@@ -173,11 +175,11 @@ export class DataUriAssetLoader implements AssetLoader {
       results.push(result)
     }
 
-    logger.debug('Preloading complete', {
+    logger.debug({
       total: uris.length,
       success: results.filter(r => r.success).length,
       failed: results.filter(r => !r.success).length
-    })
+    }, 'Preloading complete')
 
     return results
   }
@@ -201,7 +203,7 @@ export class DataUriAssetLoader implements AssetLoader {
 
       return true
     } catch (error) {
-      logger.debug('Data URI validation failed', { uri, error })
+      logger.debug({ uri, error }, 'Data URI validation failed')
       return false
     }
   }
@@ -494,7 +496,7 @@ export class DataUriAssetLoader implements AssetLoader {
         message,
         uri,
         cause,
-        recoverable: this.isRecoverableError(error)
+        recoverable: this.isRecoverableError(cause)
       },
       loadTime: 0,
       cacheHit: false
