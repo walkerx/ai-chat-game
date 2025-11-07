@@ -7,30 +7,44 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage",
+    "test:contract": "jest --testPathPattern=contract",
+    "test:integration": "jest --testPathPattern=integration",
+    "test:unit": "jest --testPathPattern=unit"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.20.0",
+    "@risuai/ccardlib": "^0.4.2",
     "@types/nunjucks": "^3.2.6",
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "jszip": "^3.10.1",
     "lucide-react": "^0.314.0",
     "next": "14.1.0",
     "nunjucks": "^3.2.4",
     "openai": "^4.26.0",
     "pino": "^10.1.0",
+    "png-chunks-extract": "^1.0.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "zod": "^3.22.4"
   },
   "devDependencies": {
+    "@types/jest": "^30.0.0",
     "@types/node": "^20.11.0",
     "@types/react": "^18.2.48",
     "@types/react-dom": "^18.2.18",
     "autoprefixer": "^10.4.17",
     "eslint": "^8.56.0",
     "eslint-config-next": "14.1.0",
+    "jest": "^30.2.0",
     "postcss": "^8.4.33",
     "prisma": "^5.8.1",
     "tailwindcss": "^3.4.1",
+    "ts-jest": "^29.4.5",
     "typescript": "^5.3.3"
   }
 }

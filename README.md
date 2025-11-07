@@ -258,10 +258,30 @@ Content-Type: application/json
 欢迎提交Issue和Pull Request！
 
 ### 开发规范
-- 使用TypeScript严格模式
-- 遵循ESLint规则
-- 编写有意义的提交信息
-- 添加适当的注释和文档
+项目采用宪法驱动的开发模式，所有开发必须遵守《AI Chat Game Engine Constitution》(`.specify/memory/constitution.md`)中定义的五大核心原则：
+
+1. **模板优先架构** - 所有游戏逻辑必须使用4层模板系统（基础/类型/世界/实例）
+2. **类型安全AI集成** - 所有AI交互必须使用TypeScript严格模式，AI响应必须使用Zod验证
+3. **模块化单一职责** - 每个模块必须有明确职责，通过公共接口交互
+4. **边界验证** - 所有外部输入、AI响应、API调用必须经过Zod验证
+5. **简洁与迭代** - 从最简单的解决方案开始，避免过早复杂化
+
+**技术要求**:
+- TypeScript严格模式，noImplicitAny启用
+- 遵循ESLint和Prettier配置
+- 所有公共API必须有TypeScript类型定义
+- 使用conventional commits规范提交信息
+- 所有AI响应必须验证Zod模式
+- 错误处理使用结构化错误对象
+
+**开发工作流**:
+1. 从main分支创建feature分支
+2. 编写用户故事和验收标准
+3. 实现核心功能
+4. 添加验证和错误处理
+5. 运行ESLint和TypeScript检查
+6. 更新文档
+7. 创建Pull Request
 
 ### 代码提交
 

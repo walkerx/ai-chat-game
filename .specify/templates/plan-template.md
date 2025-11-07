@@ -31,7 +31,17 @@
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-[Gates determined based on constitution file]
+**Template Architecture (Principle I)**: Does feature use or extend the 4-layer template system (base/genre/world/instance)? If yes, ensure proper precedence and self-contained design. If no, justify why alternative approach is needed.
+
+**Type Safety (Principle II)**: Are all AI interactions, API boundaries, and data models using TypeScript with strict mode? Are all AI responses validated with Zod schemas? If any areas lack typing/validation, identify them.
+
+**Modular Design (Principle III)**: Does the design follow single responsibility with clear module boundaries? Are modules interacting only through public interfaces? Identify the key modules and their responsibilities.
+
+**Validation Coverage (Principle IV)**: Are all external inputs (user input, AI responses, API calls) validated? Are API endpoints validating request/response payloads? Are template schemas validating before state updates?
+
+**Simplicity First (Principle V)**: Is this starting with the simplest viable solution? Are we avoiding premature complexity? Is the storage solution appropriate for current MVP stage (in-memory before DB)?
+
+**Compliance**: All gates must pass. Any violations MUST be documented in the "Complexity Tracking" section below with justification.
 
 ## Project Structure
 
