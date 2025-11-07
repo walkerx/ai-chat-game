@@ -75,7 +75,7 @@ export type {
   LorebookEntry,
   ParseResult,
   TemplateRenderContext,
-  TemplateRenderResult,
+  RenderResult,
   ValidationResult,
   CharacterCardInstance,
   AssetManager

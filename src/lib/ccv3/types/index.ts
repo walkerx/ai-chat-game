@@ -28,16 +28,44 @@ export type {
   FileFormat
 } from './character-card'
 
-// Template engine types
+// CBS (Curly Braced Syntaxes) types
 export type {
   CBSContext,
-  ChatMessage,
+  CBSRenderResult,
+  CBSExtension,
+  CBSFunctionHandler,
+  CBSFunctionName,
+  CBSExtensionConfig,
+  NicknamePlaceholder,
+  NicknameResolution,
+  CommentSyntax,
+  ExtractedComment,
+  RandomSelectionResult,
+  DiceRollResult,
+  CBSFunctionCall,
+  ProcessingOptions,
+  CBSError,
+  CBSErrorCode
+} from './cbs'
+
+// Template render context types
+export type {
+  TemplateEngine,
   TemplateRenderContext,
-  TemplateRenderResult,
+  ChatContext,
+  GlobalLorebookContext,
+  RenderResult,
   RenderError,
-  CustomFilter,
-  CBSFunction
-} from './character-card'
+  RenderWarning,
+  RenderMetadata,
+  RenderOptions,
+  CompressedChatHistory,
+  ChatHistoryWithCompression,
+  TemplateUserData,
+  TemplateCharacterData,
+  TemplateVariableAccessor,
+  CBSContextConverter
+} from './context'
 
 // Lorebook matching types
 export type {
