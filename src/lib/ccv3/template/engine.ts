@@ -205,17 +205,20 @@ export class CCV3TemplateEngine implements TemplateEngine {
         this.validateTemplate(template)
       }
 
+      // Preprocess template (handle angle bracket syntax)
+      const preprocessedTemplate = this.preprocessTemplate(template, context)
+
       // Build Nunjucks context
       const nunjucksContext = this.buildNunjucksContext(context, renderOptions)
 
       // Get or compile template
-      const cacheKey = this.getCacheKey(template, renderOptions)
+      const cacheKey = this.getCacheKey(preprocessedTemplate, renderOptions)
       let compiledTemplate = this.cache.get(cacheKey)
 
       if (!compiledTemplate) {
         logger.debug({ cacheKey }, 'Compiling template')
-        compiledTemplate = nunjucks.compile(template)
-        this.cache.set(cacheKey, compiledTemplate, template.length)
+        compiledTemplate = nunjucks.compile(preprocessedTemplate)
+        this.cache.set(cacheKey, compiledTemplate, preprocessedTemplate.length)
       }
 
       // Render template
@@ -354,6 +357,54 @@ export class CCV3TemplateEngine implements TemplateEngine {
   // ============================================================================
 
   /**
+   * Preprocess template to handle CBS syntax and angle bracket syntax before Nunjucks compilation
+   * Converts {{<bot>}} to {{char}}, {{<user>}} to {{user}}, {{<name>}} to {{name}}, and CBS functions to special markers
+   */
+  private preprocessTemplate(template: string, context: TemplateRenderContext): string {
+    // First, handle angle bracket syntax
+    // Handle {{<bot>}} - replace with character name variable
+    let processed = template.replace(/{{<\s*bot\s*>}}/g, '{{char}}')
+
+    // Handle {{<user>}} - replace with user name variable
+    processed = processed.replace(/{{<\s*user\s*>}}/g, '{{user}}')
+
+    // Handle {{<character_name>}} - extract the name and use it directly
+    processed = processed.replace(/{{<\s*([a-zA-Z0-9_\- ]+)\s*>}}/g, (_match, name) => {
+      const characterName = context.character.data.name || ''
+      const extractedName = name.trim()
+      // Check if extracted name matches or is part of the character name (case-insensitive)
+      if (characterName.toLowerCase().includes(extractedName.toLowerCase()) ||
+          extractedName.toLowerCase().includes(characterName.toLowerCase())) {
+        return '{{char}}'
+      }
+      return extractedName
+    })
+
+    // Store CBS function calls in context for later processing
+    const cbsMarkers: Array<{ marker: string; original: string; args: string }> = []
+
+    // Replace CBS functions with unique markers that Nunjucks won't touch
+    // First, collect all CBS functions
+    const cbsFunctionRegex = /{{\s*(random|pick|roll)\s*:(.*?)\s*}}/gs
+    let match
+    while ((match = cbsFunctionRegex.exec(processed)) !== null) {
+      const marker = `__CBS_${match[1].toUpperCase()}_${cbsMarkers.length}__`
+      cbsMarkers.push({ marker, original: match[0], args: match[2].trim() })
+    }
+
+    // Then replace them in the template
+    processed = processed.replace(cbsFunctionRegex, (match, func, args) => {
+      const markerIndex = cbsMarkers.findIndex(m => m.original === match)
+      return `__CBS_${func.toUpperCase()}_${markerIndex}__`
+    })
+
+    // Store markers in context for later retrieval
+    ;(context as any).__cbsMarkers = cbsMarkers
+
+    return processed
+  }
+
+  /**
    * Build Nunjucks context from template render context
    */
   private buildNunjucksContext(
@@ -363,7 +414,9 @@ export class CCV3TemplateEngine implements TemplateEngine {
     const nunjucksContext: Record<string, unknown> = {}
 
     // Add character data
-    nunjucksContext['name'] = context.character.data.name || ''
+    const characterName = context.character.data.name || ''
+    nunjucksContext['name'] = characterName
+    nunjucksContext['char'] = characterName
     nunjucksContext['description'] = context.character.data.description || ''
     nunjucksContext['personality'] = context.character.data.personality || ''
     nunjucksContext['scenario'] = context.character.data.scenario || ''
@@ -381,7 +434,10 @@ export class CCV3TemplateEngine implements TemplateEngine {
     }
 
     // Add user data
-    nunjucksContext['user'] = {
+    const userName = context.chat.user.name || ''
+    nunjucksContext['user'] = userName
+    nunjucksContext['user_name'] = userName
+    nunjucksContext['userObj'] = {
       name: context.chat.user.name || '',
       description: context.chat.user.description || '',
       persona: context.chat.user.persona || ''
@@ -435,18 +491,60 @@ export class CCV3TemplateEngine implements TemplateEngine {
       variables: context.variables
     }
 
-    // Apply CBS extension
-    const result = await this.cbsExtension.render(output, cbsContext)
+    // Process CBS markers if they exist
+    let processedOutput = output
+    const cbsMarkers = (context as any).__cbsMarkers
+
+    if (cbsMarkers && Array.isArray(cbsMarkers)) {
+      for (const markerInfo of cbsMarkers) {
+        const { marker, args } = markerInfo
+        let replacement = ''
+
+        // Execute the appropriate CBS function
+        if (marker.includes('RANDOM')) {
+          const values = args.split(',').map(v => v.trim()).filter(v => v.length > 0)
+          replacement = values[Math.floor(Math.random() * values.length)] || ''
+        } else if (marker.includes('PICK')) {
+          const values = args.split(',').map(v => v.trim()).filter(v => v.length > 0)
+          const index = cbsContext.turnCount % values.length
+          replacement = values[index] || ''
+        } else if (marker.includes('ROLL')) {
+          // Parse dice notation (e.g., "1d20", "3d6", "d6")
+          const match = args.match(/^(\d*)d(\d+)$/i)
+          if (match) {
+            const numDice = parseInt(match[1] || '1', 10)
+            const numSides = parseInt(match[2], 10)
+            let total = 0
+            for (let i = 0; i < numDice; i++) {
+              total += Math.floor(Math.random() * numSides) + 1
+            }
+            replacement = total.toString()
+          } else {
+            // Handle simple number (just roll that many sides)
+            const numSides = parseInt(args, 10)
+            if (numSides > 0) {
+              replacement = (Math.floor(Math.random() * numSides) + 1).toString()
+            }
+          }
+        }
+
+        // Replace all occurrences of this marker
+        processedOutput = processedOutput.split(marker).join(replacement)
+      }
+    }
+
+    // Apply CBS extension for other CBS syntax
+    const result = await this.cbsExtension.render(processedOutput, cbsContext)
 
     if (!result.success) {
       throw new TemplateRenderError(
         'CBS extension failed',
-        output,
+        processedOutput,
         { code: 'CBS_ERROR', errors: result.errors }
       )
     }
 
-    // Apply angle bracket syntax
+    // Apply angle bracket syntax (for any remaining angle bracket syntax)
     let finalOutput = handleAngleBracketSyntax(result.output, cbsContext)
     finalOutput = handleBotSyntax(finalOutput, cbsContext)
 
