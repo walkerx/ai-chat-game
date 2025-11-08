@@ -12,7 +12,11 @@ export const LOGGING = {
 export const TEMPLATE_ENGINE = {
   MAX_CONTEXT_TOKENS: 12000, // GPT-4 context window limit
   KEEP_RECENT_TURNS: 10, // Number of recent turns to keep in full
-  MAX_CACHE_SIZE: 1000, // Maximum Handlebars template cache size
+  MAX_CACHE_SIZE: 1000, // Maximum template cache size
+  MAX_MEMORY_BYTES: 100 * 1024 * 1024, // 100MB max memory for cache
+  STRING_POOL_MAX_SIZE: 5000, // Maximum strings in string pool
+  PERFORMANCE_PROFILING_ENABLED: process.env.NODE_ENV === 'development', // Enable performance profiling in dev
+  MAX_PERFORMANCE_MEASUREMENTS: 10000, // Maximum performance measurements to retain
 } as const;
 
 /** Game Configuration */

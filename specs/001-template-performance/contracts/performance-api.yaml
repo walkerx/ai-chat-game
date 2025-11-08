@@ -1,0 +1,184 @@
+# Performance Monitoring API
+# Template rendering and compilation performance metrics
+
+openapi: 3.0.3
+info:
+  title: Performance Monitoring API
+  version: 1.0.0
+  description: API for tracking and retrieving performance metrics
+
+paths:
+  /performance/metrics:
+    get:
+      summary: Get performance metrics
+      description: Retrieve performance measurements for template operations
+      parameters:
+        - in: query
+          name: operation
+          schema:
+            type: string
+            enum: [compile, render, cache_lookup, load_schema]
+          description: Filter by operation type
+        - in: query
+          name: templateKey
+          schema:
+            type: string
+          description: Filter by specific template
+        - in: query
+          name: limit
+          schema:
+            type: number
+            minimum: 1
+            maximum: 10000
+            default: 100
+          description: Maximum number of measurements to return
+      responses:
+        '200':
+          description: Performance metrics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PerformanceMetricsResponse'
+
+  /performance/summary:
+    get:
+      summary: Get performance summary
+      description: Retrieve aggregated performance statistics
+      responses:
+        '200':
+          description: Performance summary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PerformanceSummary'
+
+  /performance/reset:
+    post:
+      summary: Reset performance metrics
+      description: Clear all performance measurements
+      responses:
+        '200':
+          description: Metrics reset
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResetResponse'
+
+components:
+  schemas:
+    PerformanceMetricsResponse:
+      type: object
+      properties:
+        measurements:
+          type: array
+          items:
+            $ref: '#/components/schemas/PerformanceMeasurement'
+        totalCount:
+          type: number
+          description: Total measurements matching filter
+        timeRange:
+          type: object
+          properties:
+            start:
+              type: string
+              format: date-time
+            end:
+              type: string
+              format: date-time
+
+    PerformanceMeasurement:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Unique measurement identifier
+        operation:
+          type: string
+          enum: [compile, render, cache_lookup, load_schema]
+          description: Operation type
+        durationMs:
+          type: number
+          description: Operation duration in milliseconds
+        templateKey:
+          type: string
+          nullable: true
+          description: Associated template key (null for non-template ops)
+        timestamp:
+          type: string
+          format: date-time
+          description: Measurement timestamp
+        metadata:
+          type: object
+          description: Additional context data
+          additionalProperties: true
+
+    PerformanceSummary:
+      type: object
+      properties:
+        totalMeasurements:
+          type: number
+          description: Total number of measurements
+        averageDurationMs:
+          type: number
+          description: Average operation duration
+        minDurationMs:
+          type: number
+          description: Minimum operation duration
+        maxDurationMs:
+          type: number
+          description: Maximum operation duration
+        operationBreakdown:
+          type: object
+          properties:
+            compile:
+              type: object
+              properties:
+                count:
+                  type: number
+                avgMs:
+                  type: number
+            render:
+              type: object
+              properties:
+                count:
+                  type: number
+                avgMs:
+                  type: number
+            cache_lookup:
+              type: object
+              properties:
+                count:
+                  type: number
+                avgMs:
+                  type: number
+            load_schema:
+              type: object
+              properties:
+                count:
+                  type: number
+                avgMs:
+                  type: number
+        percentiles:
+          type: object
+          properties:
+            p50:
+              type: number
+              description: 50th percentile
+            p90:
+              type: number
+              description: 90th percentile
+            p95:
+              type: number
+              description: 95th percentile
+            p99:
+              type: number
+              description: 99th percentile
+
+    ResetResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        clearedCount:
+          type: number
+          description: Number of measurements cleared

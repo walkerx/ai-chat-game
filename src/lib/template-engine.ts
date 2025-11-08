@@ -51,7 +51,7 @@ export class PromptTemplateEngine {
   /**
    * 获取 Nunjucks 引擎缓存统计
    */
-  getCacheStats(): { size: number; maxSize: number } {
+  getCacheStats(): Record<string, any> {
     return this.nunjucksEngine.getCacheStats();
   }
 

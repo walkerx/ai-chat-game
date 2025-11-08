@@ -23,10 +23,15 @@ export class GameEngine {
   constructor() {
     this.templateEngine = new PromptTemplateEngine();
     this.sessionStore = new Map();
+
+    // 设置内存压力监听器，自动管理缓存
+    this.setupMemoryPressureListener();
+
     logger.info({
-      msg: 'GameEngine initialized',
+      msg: 'GameEngine initialized with performance monitoring',
       action: 'constructor',
       sessionStoreSize: this.sessionStore.size,
+      memoryMonitoring: 'enabled',
     });
   }
 
@@ -272,11 +277,14 @@ export class GameEngine {
 
   /**
    * 内部回合处理逻辑
+   * 集成性能监控和内存管理
    */
   private async processTurnInternal(
     session: GameSession,
     input?: string
   ): Promise<GameResponse> {
+    const turnStartTime = Date.now();
+
     // 获取模板
     const template = this.getTemplate(session.templateId);
     if (!template) {
@@ -291,8 +299,23 @@ export class GameEngine {
       compressedHistory: this.compressHistory(session.history),
     };
 
-    // 组装提示词
-    const prompt = this.templateEngine.composePrompt(context);
+    // 性能监控：记录模板渲染时间
+    const renderStartTime = Date.now();
+    let prompt: string;
+    try {
+      // 组装提示词 (使用优化的模板引擎)
+      prompt = this.templateEngine.composePrompt(context);
+    } catch (error) {
+      logger.error({
+        msg: 'Template rendering failed',
+        action: 'processTurnInternal',
+        sessionId: session.id,
+        error: error instanceof Error ? error.message : 'Unknown error',
+        renderTimeMs: Date.now() - renderStartTime,
+      });
+      throw error;
+    }
+    const renderTimeMs = Date.now() - renderStartTime;
 
     // 创建AI消息
     const messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }> = [
@@ -327,6 +350,18 @@ export class GameEngine {
 
     // 添加AI响应到历史
     this.addMessageToHistory(session, 'assistant', parsedResponse.description);
+
+    // 记录性能指标
+    const totalTurnTime = Date.now() - turnStartTime;
+    logger.debug({
+      msg: 'Turn processing completed',
+      action: 'processTurnInternal',
+      sessionId: session.id,
+      totalTurnTimeMs: totalTurnTime,
+      renderTimeMs,
+      templateRenderPercentage: Math.round((renderTimeMs / totalTurnTime) * 100),
+      tokensUsed: aiResponse.usage?.total || 0,
+    });
 
     return parsedResponse;
   }
@@ -571,6 +606,77 @@ export class GameEngine {
       activeSessions,
       expiredSessions,
     };
+  }
+
+  /**
+   * 获取模板引擎缓存统计和性能指标
+   * 用于监控和优化资源使用
+   */
+  getTemplateEngineStats(): Record<string, any> {
+    const cacheStats = this.templateEngine.getCacheStats();
+    const memUsage = process.memoryUsage();
+
+    return {
+      cache: cacheStats,
+      memory: {
+        heapUsedMB: Math.round((memUsage.heapUsed / 1024 / 1024) * 100) / 100,
+        heapTotalMB: Math.round((memUsage.heapTotal / 1024 / 1024) * 100) / 100,
+        externalMB: Math.round((memUsage.external / 1024 / 1024) * 100) / 100,
+        rssMB: Math.round((memUsage.rss / 1024 / 1024) * 100) / 100,
+      },
+      sessions: this.getSessionStoreStats(),
+    };
+  }
+
+  /**
+   * 清理模板缓存以释放内存
+   * 在内存压力高时调用
+   */
+  clearTemplateCache(): void {
+    logger.info({
+      msg: 'Clearing template cache to free memory',
+      action: 'clearTemplateCache',
+    });
+    this.templateEngine.clearCache();
+  }
+
+  /**
+   * 设置内存压力监听器
+   * 自动在内存使用过高时清理缓存
+   */
+  setupMemoryPressureListener(): void {
+    if (typeof process !== 'undefined' && process.on) {
+      // 监听内存压力事件
+      process.on('warning', (warning) => {
+        if (warning.name === 'MaxListenersExceededWarning') {
+          return; // 忽略监听器警告
+        }
+      });
+
+      // 定期检查内存使用情况
+      const MEMORY_CHECK_INTERVAL = 5 * 60 * 1000; // 5分钟
+      setInterval(() => {
+        const memUsage = process.memoryUsage();
+        const heapUsedPercent = (memUsage.heapUsed / memUsage.heapTotal) * 100;
+
+        // 如果堆内存使用超过80%，清理缓存
+        if (heapUsedPercent > 80) {
+          logger.warn({
+            msg: 'High memory usage detected, clearing template cache',
+            action: 'memoryPressureCheck',
+            heapUsedMB: Math.round((memUsage.heapUsed / 1024 / 1024) * 100) / 100,
+            heapUsedPercent: Math.round(heapUsedPercent),
+          });
+          this.clearTemplateCache();
+        }
+      }, MEMORY_CHECK_INTERVAL);
+
+      logger.debug({
+        msg: 'Memory pressure listener setup complete',
+        action: 'setupMemoryPressureListener',
+        checkIntervalMs: MEMORY_CHECK_INTERVAL,
+      });
+    }
   }
 }
 

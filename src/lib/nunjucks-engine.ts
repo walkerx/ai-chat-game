@@ -5,25 +5,66 @@ import { z } from 'zod';
 import { TEMPLATE_ENGINE } from './constants';
 import * as fs from 'fs';
 import * as path from 'path';
+import * as crypto from 'crypto';
+import { LRUCache } from './cache/lru-manager';
+import { CacheMetrics } from './cache/cache-metrics';
+import { StringPool } from './cache/string-pool';
+import { PerformanceProfiler, PerformanceTimer } from './cache/performance-profiler';
+import { SchemaLoader } from './loaders/schema-loader';
 
 /**
- * Nunjucks-based Template Engine (Next.js compatible)
+ * Optimized Nunjucks-based Template Engine with LRU caching and performance monitoring
  * Key features:
- * 1. Pre-compilation caching (avoids repeated compilation)
+ * 1. Template fragment pre-compilation with LRU cache
  * 2. Custom Filters (business logic)
  * 3. Template inheritance (template reuse)
- * 4. High performance rendering
+ * 4. High performance rendering with string pooling
+ * 5. Performance profiling and metrics tracking
  */
 export class NunjucksTemplateEngine {
-  private compiledTemplates = new Map<string, nunjucks.Template>();
+  private templateCache: LRUCache<string, nunjucks.Template>;
   private nunjucksEngine: nunjucks.Environment;
-  private readonly MAX_CACHE_SIZE = TEMPLATE_ENGINE.MAX_CACHE_SIZE;
   private readonly KEEP_RECENT_TURNS = TEMPLATE_ENGINE.KEEP_RECENT_TURNS;
   private readonly MAX_CONTEXT_TOKENS = TEMPLATE_ENGINE.MAX_CONTEXT_TOKENS;
   private validationSchemas = new Map<string, any>();
+  private cacheMetrics: CacheMetrics;
+  private stringPool: StringPool;
+  private performanceProfiler: PerformanceProfiler;
+  private schemaLoader: SchemaLoader;
 
   constructor() {
-    // Configure Nunjucks environment to use src/templates directory
+    // Initialize performance monitoring
+    this.cacheMetrics = new CacheMetrics('template-cache');
+    this.stringPool = new StringPool(TEMPLATE_ENGINE.STRING_POOL_MAX_SIZE);
+    this.performanceProfiler = new PerformanceProfiler(
+      TEMPLATE_ENGINE.MAX_PERFORMANCE_MEASUREMENTS,
+      TEMPLATE_ENGINE.PERFORMANCE_PROFILING_ENABLED
+    );
+
+    // Initialize LRU cache with performance tracking
+    this.templateCache = new LRUCache<string, nunjucks.Template>(
+      TEMPLATE_ENGINE.MAX_CACHE_SIZE,
+      TEMPLATE_ENGINE.MAX_MEMORY_BYTES,
+      this.cacheMetrics
+    );
+
+    // Initialize schema loader for async schema loading
+    const schemasDir = path.join(process.cwd(), 'src/templates/schemas');
+    this.schemaLoader = new SchemaLoader({ schemasDir });
+
+    // Start background schema loading (non-blocking)
+    // Use setTimeout to prevent blocking initialization
+    setTimeout(() => {
+      this.schemaLoader.loadAllSchemas().catch(error => {
+        logger.error({
+          msg: 'Background schema loading failed',
+          action: 'constructor',
+          error: error instanceof Error ? error.message : 'Unknown error',
+        });
+      });
+    }, 0);
+
+    // Configure Nunjucks environment
     this.nunjucksEngine = nunjucks.configure('src/templates', {
       autoescape: false,
       throwOnUndefined: false,
@@ -32,11 +73,15 @@ export class NunjucksTemplateEngine {
 
     this.loadValidationSchemas();
     this.registerFilters();
+
     logger.info({
-      msg: 'NunjucksTemplateEngine initialized',
+      msg: 'Optimized NunjucksTemplateEngine initialized',
       action: 'constructor',
       templatePath: 'src/templates',
-      cacheSize: this.compiledTemplates.size,
+      maxCacheSize: TEMPLATE_ENGINE.MAX_CACHE_SIZE,
+      maxMemoryBytes: TEMPLATE_ENGINE.MAX_MEMORY_BYTES,
+      stringPoolMaxSize: TEMPLATE_ENGINE.STRING_POOL_MAX_SIZE,
+      asyncSchemaLoading: 'enabled',
     });
   }
 
@@ -252,42 +297,56 @@ export class NunjucksTemplateEngine {
     return true;
   }
 
+  /**
+   * Generate SHA-256 hash of template content for cache key
+   */
+  private generateContentHash(content: string): string {
+    return crypto.createHash('sha256').update(content).digest('hex');
+  }
 
   /**
-   * Compile and cache template
+   * Compile and cache template with LRU cache and performance monitoring
    */
   private compileTemplate(templateKey: string, templateContent: string): nunjucks.Template {
-    // Check cache
-    if (this.compiledTemplates.has(templateKey)) {
-      return this.compiledTemplates.get(templateKey)!;
-    }
+    const timer = this.performanceProfiler.startTimer('compile', templateKey);
 
-    // Cache full - clean oldest (LRU simulation)
-    if (this.compiledTemplates.size >= this.MAX_CACHE_SIZE) {
-      const firstKey = this.compiledTemplates.keys().next().value;
-      if (firstKey !== undefined) {
-        this.compiledTemplates.delete(firstKey);
-        logger.debug({
-          msg: 'Template cache cleaned',
-          action: 'cacheEviction',
-          removed: firstKey,
-        });
+    try {
+      // Check cache first (with content hash for accuracy)
+      const contentHash = this.generateContentHash(templateContent);
+      const cacheKey = `${templateKey}:${contentHash}`;
+
+      const cached = this.templateCache.get(cacheKey);
+      if (cached) {
+        timer.stop({ hit: true });
+        return cached;
       }
+
+      // Pre-compile template with performance tracking
+      const compiled = nunjucks.compile(templateContent, this.nunjucksEngine);
+
+      // Estimate size in bytes
+      const sizeBytes = Buffer.byteLength(templateContent, 'utf-8');
+
+      // Cache with LRU eviction and memory management
+      this.templateCache.set(cacheKey, compiled, sizeBytes);
+
+      logger.debug({
+        msg: 'Template compiled and cached',
+        action: 'templateCompiled',
+        templateKey,
+        cacheKey,
+        sizeBytes,
+        cacheSize: this.templateCache.size,
+        hitRate: this.cacheMetrics.getHitRate(),
+      });
+
+      timer.stop({ hit: false, compiled: true });
+
+      return compiled;
+    } catch (error) {
+      timer.stop({ error: true });
+      throw error;
     }
-
-    // Pre-compile template
-    const compiled = nunjucks.compile(templateContent, this.nunjucksEngine);
-
-    // Cache
-    this.compiledTemplates.set(templateKey, compiled);
-    logger.debug({
-      msg: 'Template compiled and cached',
-      action: 'templateCompiled',
-      templateKey,
-      cacheSize: this.compiledTemplates.size,
-    });
-
-    return compiled;
   }
 
   /**
@@ -306,13 +365,19 @@ export class NunjucksTemplateEngine {
   }
 
   /**
-   * Compose full prompt using template files
+   * Compose full prompt using template files with string pooling
    */
   composePrompt(context: GameContext): string {
     const { template, session, currentInput, compressedHistory } = context;
     const { layers } = template;
+    const timer = this.performanceProfiler.startTimer('render', 'composePrompt');
 
     try {
+      // Use string pool for common fragments
+      const separator = this.stringPool.intern('\n' + '='.repeat(80) + '\n');
+      const gameStateHeader = this.stringPool.intern('# 当前游戏状态\n回合数：');
+      const newLine = this.stringPool.intern('\n\n');
+
       // System prompt - use base template with game-specific template
       const baseTemplatePath = `base/base.njk`;
       const systemPrompt = this.nunjucksEngine.render(baseTemplatePath, {
@@ -348,14 +413,14 @@ export class NunjucksTemplateEngine {
       // Add characters and locations if available
       let charactersInfo = '';
       let locationsInfo = '';
-      
+
       if (layers.world && layers.world.characters) {
         charactersInfo = this.nunjucksEngine.render('shared/characters.njk', {
           world: layers.world,
           npcs: session.state.npcs,
         });
       }
-      
+
       if (layers.world && (layers.world.locations || layers.world.locationDetails)) {
         locationsInfo = this.nunjucksEngine.render('shared/locations.njk', {
           world: layers.world,
@@ -363,29 +428,16 @@ export class NunjucksTemplateEngine {
         });
       }
 
-      const gameState = `
-# 当前游戏状态
-回合数：${session.state.turnCount}
+      const gameState = `${gameStateHeader}${session.state.turnCount}${newLine}${playerStatus}${newLine}${npcStatus}${newLine}${worldStatus}${newLine}${charactersInfo}${newLine}${locationsInfo}`.trim();
 
-${playerStatus}
-
-${npcStatus}
-
-${worldStatus}
-
-${charactersInfo}
-
-${locationsInfo}
-      `.trim();
-
-      // Assemble final prompt
+      // Assemble final prompt with interned strings
       return [
         systemPrompt,
-        '\n' + '='.repeat(80) + '\n',
+        separator,
         gameState,
-        '\n' + '='.repeat(80) + '\n',
+        separator,
         historyContext,
-        '\n' + '='.repeat(80) + '\n',
+        separator,
         userInput,
       ].join('\n');
     } catch (error) {
@@ -397,6 +449,8 @@ ${locationsInfo}
       });
 
       throw new Error(`模板渲染失败: ${error instanceof Error ? error.message : '未知错误'}`);
+    } finally {
+      timer.stop({ operation: 'composePrompt' });
     }
   }
 
@@ -457,27 +511,6 @@ ${locationsInfo}
   }
 
   /**
-   * Get cache stats
-   */
-  getCacheStats(): { size: number; maxSize: number } {
-    return {
-      size: this.compiledTemplates.size,
-      maxSize: this.MAX_CACHE_SIZE,
-    };
-  }
-
-  /**
-   * Clear cache
-   */
-  clearCache(): void {
-    this.compiledTemplates.clear();
-    logger.info({
-      msg: 'Template cache cleared',
-      action: 'clearCache',
-    });
-  }
-
-  /**
    * Get validation schema
    */
   getValidationSchema(schemaName: string): any {
@@ -486,9 +519,17 @@ ${locationsInfo}
 
   /**
    * Validate data against schema
+   * Uses async schema loader with fallback to synchronous loading
    */
-  validateData(data: any, schemaName: string): { valid: boolean; errors?: string[] } {
-    const schema = this.validationSchemas.get(schemaName);
+  async validateData(data: any, schemaName: string): Promise<{ valid: boolean; errors?: string[] }> {
+    // Try to get schema from loader first
+    let schema = this.schemaLoader.getSchema(schemaName);
+
+    // If not loaded yet, use fallback
+    if (!schema) {
+      schema = this.validationSchemas.get(schemaName);
+    }
+
     if (!schema) {
       return {
         valid: false,
@@ -508,6 +549,152 @@ ${locationsInfo}
         errors: [error instanceof Error ? error.message : 'Unknown validation error']
       };
     }
+  }
+
+  /**
+   * Get cache performance statistics
+   */
+  getCacheStats(): Record<string, any> {
+    return {
+      cache: {
+        size: this.templateCache.size,
+        maxSize: TEMPLATE_ENGINE.MAX_CACHE_SIZE,
+        memoryBytes: this.templateCache.memoryBytes,
+        maxMemoryBytes: TEMPLATE_ENGINE.MAX_MEMORY_BYTES,
+      },
+      metrics: this.cacheMetrics.toJSON(),
+      stringPool: this.stringPool.getStats(),
+      performance: this.performanceProfiler.toJSON(),
+      schemaLoader: {
+        status: this.getSchemaLoaderStatus(),
+        schemaCount: this.schemaLoader.getSchemaCount(),
+      },
+    };
+  }
+
+  /**
+   * Clear the template cache
+   */
+  clearCache(): void {
+    this.templateCache.clear();
+    this.cacheMetrics.reset();
+    logger.info({
+      msg: 'Template cache cleared',
+      action: 'clearCache',
+    });
+  }
+
+  /**
+   * Invalidate cache for a specific template key
+   * Useful when template files are modified
+   * @param templateKey The template key to invalidate
+   */
+  invalidateTemplateCache(templateKey: string): void {
+    // Note: Since we use content hash in cache keys,
+    // we can't easily remove by template key alone
+    // This is a limitation of the current implementation
+    // In production, you might want to use file watching
+    // or explicit cache versioning
+
+    logger.warn({
+      msg: 'Template cache invalidation requested for specific key',
+      action: 'invalidateTemplateCache',
+      templateKey,
+      note: 'Content-hash based cache requires full clear',
+    });
+
+    // For now, clear entire cache
+    // In production, implement file watching or versioning
+    this.clearCache();
+  }
+
+  /**
+   * Get cache entries for debugging
+   * Returns a sample of cache keys (not values to avoid memory bloat)
+   */
+  getCacheDebugInfo(): { totalEntries: number; sampleKeys: string[]; memoryBytes: number } {
+    const sampleKeys: string[] = [];
+    let count = 0;
+
+    // Sample first 10 keys for debugging
+    for (const key of this.templateCache.keys()) {
+      if (count < 10) {
+        sampleKeys.push(key);
+        count++;
+      }
+    }
+
+    return {
+      totalEntries: this.templateCache.size,
+      sampleKeys,
+      memoryBytes: this.templateCache.memoryBytes,
+    };
+  }
+
+  /**
+   * Get string pool statistics
+   */
+  getStringPoolStats(): Record<string, any> {
+    return this.stringPool.getStats();
+  }
+
+  /**
+   * Check if performance profiling is enabled
+   */
+  isPerformanceProfilingEnabled(): boolean {
+    return this.performanceProfiler.isEnabled();
+  }
+
+  /**
+   * Get schema loader status
+   */
+  getSchemaLoaderStatus(): { isLoading: boolean; schemaCount: number } {
+    return this.schemaLoader.getStatus();
+  }
+
+  /**
+   * Ensure schemas are loaded (with fallback handling)
+   * Waits for async loading to complete if needed
+   */
+  async ensureSchemasLoaded(timeoutMs: number = 10000): Promise<boolean> {
+    const status = this.schemaLoader.getStatus();
+
+    // If already loaded, return true
+    if (!status.isLoading && status.schemaCount > 0) {
+      return true;
+    }
+
+    // If loading, wait for completion
+    if (status.isLoading) {
+      try {
+        await Promise.race([
+          this.schemaLoader.loadAllSchemas(),
+          new Promise((_, reject) =>
+            setTimeout(() => reject(new Error('Schema loading timeout')), timeoutMs)
+          ),
+        ]);
+        return true;
+      } catch (error) {
+        logger.warn({
+          msg: 'Schema loading failed or timed out',
+          action: 'ensureSchemasLoaded',
+          error: error instanceof Error ? error.message : 'Unknown error',
+          fallback: 'Using synchronous schema loading',
+        });
+
+        // Fallback to synchronous loading
+        this.loadValidationSchemas();
+        return this.schemaLoader.getSchemaCount() > 0;
+      }
+    }
+
+    // If not loaded yet, try synchronous fallback
+    logger.info({
+      msg: 'Schemas not yet loaded, using synchronous fallback',
+      action: 'ensureSchemasLoaded',
+    });
+    this.loadValidationSchemas();
+    return this.schemaLoader.getSchemaCount() > 0;
   }
 }
 

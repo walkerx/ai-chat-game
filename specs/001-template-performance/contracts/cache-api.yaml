@@ -1,0 +1,128 @@
+# Cache Management API
+# Template caching and LRU management interface
+
+openapi: 3.0.3
+info:
+  title: Template Cache API
+  version: 1.0.0
+  description: API for managing template cache, LRU eviction, and performance metrics
+
+paths:
+  /cache/stats:
+    get:
+      summary: Get cache statistics
+      description: Retrieve current cache performance metrics and status
+      responses:
+        '200':
+          description: Cache statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CacheStatistics'
+        '500':
+          description: Internal error
+
+  /cache/clear:
+    post:
+      summary: Clear cache
+      description: Clear all cached templates and reset metrics
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                confirm:
+                  type: boolean
+                  description: Must be true to confirm cache clear
+      responses:
+        '200':
+          description: Cache cleared
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CacheClearResponse'
+        '400':
+          description: Bad request
+
+  /cache/evict:
+    post:
+      summary: Evict cache entries
+      description: Manually evict least recently used entries
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                count:
+                  type: number
+                  minimum: 1
+                  description: Number of entries to evict
+      responses:
+        '200':
+          description: Entries evicted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvictionResponse'
+
+components:
+  schemas:
+    CacheStatistics:
+      type: object
+      properties:
+        cacheSize:
+          type: number
+          description: Current number of cached templates
+        maxCacheSize:
+          type: number
+          description: Maximum cache size
+        memoryUsageBytes:
+          type: number
+          description: Current memory usage in bytes
+        maxMemoryBytes:
+          type: number
+          description: Maximum memory limit
+        hitRate:
+          type: number
+          minimum: 0
+          maximum: 100
+          description: Cache hit rate percentage
+        misses:
+          type: number
+          description: Number of cache misses
+        evictions:
+          type: number
+          description: Number of entries evicted
+        averageAccessTimeMs:
+          type: number
+          description: Average cache lookup time in milliseconds
+
+    CacheClearResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        clearedCount:
+          type: number
+          description: Number of entries cleared
+        freedMemoryBytes:
+          type: number
+          description: Memory freed in bytes
+
+    EvictionResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        evictedCount:
+          type: number
+          description: Number of entries evicted
+        evictedKeys:
+          type: array
+          items:
+            type: string
+          description: Keys of evicted entries
