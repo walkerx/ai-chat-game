@@ -357,7 +357,12 @@ export interface PNGParser extends Parser<CharacterCardV3> {
   extractAssets(buffer: Buffer): Promise<Map<string, Buffer>>
 }
 
-export interface PNGTextChunk {
+export interface PNGChunk {
+  name: string
+  data: Buffer
+}
+
+export interface PNGTextChunk extends PNGChunk {
   keyword: string
   text: string
   compression: number
@@ -486,4 +491,20 @@ export const DEFAULT_CHARACTER_BOOK_SCAN_DEPTH = 10
 export const DEFAULT_CHARACTER_BOOK_TOKEN_BUDGET = 2000
 export const DEFAULT_CHARACTER_BOOK_MEMORY_LIMIT = 50 * 1024 * 1024 // 50MB
 export const DEFAULT_CHARACTER_BOOK_CLEANUP_AGE = 30 * 60 * 1000 // 30 minutes
+
+// ============================================================================
+// Re-exports from lorebook module
+// ============================================================================
+
+export type {
+  LorebookUpdateResult,
+  DecoratorExtractionResult,
+  DecoratorMap,
+} from '../lorebook/types'
+
+// Re-export MatchingContext and MatchingResult from lorebook module
+export type {
+  MatchingContext as LorebookMatchingContext,
+  MatchingResult as LorebookMatchingResult,
+} from '../lorebook/types'
 

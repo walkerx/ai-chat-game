@@ -96,6 +96,7 @@ export type {
   JSONParser,
   CHARXParser,
   PNGParser,
+  PNGChunk,
   PNGTextChunk,
   ParserFactory,
   UniversalParser

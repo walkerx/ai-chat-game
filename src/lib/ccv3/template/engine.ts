@@ -164,7 +164,7 @@ export class CCV3TemplateEngine implements TemplateEngine {
       enableCBS: true,
       enableLorebook: true,
       includeMetadata: false,
-      cacheKey: undefined,
+      cacheKey: '' as string,
       maxRenderTime: 5000,
       validateTemplate: true,
       variables: {},
@@ -268,7 +268,7 @@ export class CCV3TemplateEngine implements TemplateEngine {
         } : undefined
       }
     } catch (error) {
-      const err = error as TemplateRenderError
+      const err = error as Error
       const renderTime = Date.now() - startTime
 
       logger.error(
@@ -276,8 +276,8 @@ export class CCV3TemplateEngine implements TemplateEngine {
         'Template render failed'
       )
 
-      if (err instanceof TemplateRenderError) {
-        throw err
+      if (error instanceof TemplateRenderError) {
+        throw error
       }
 
       // Wrap other errors
@@ -319,7 +319,7 @@ export class CCV3TemplateEngine implements TemplateEngine {
   /**
    * Add custom filter
    */
-  addFilter(name: string, filter: Function): void {
+  addFilter(name: string, filter: (...args: any[]) => any): void {
     this.nunjucks.addFilter(name, filter)
     logger.debug({ filterName: name }, 'Added custom filter')
   }
@@ -347,7 +347,7 @@ export class CCV3TemplateEngine implements TemplateEngine {
 
     for (const { name, content } of templates) {
       try {
-        const compiled = this.nunjucks.compile(content)
+        const compiled = (this.nunjucks as any).compile(content)
         this.cache.set(name, compiled, content.length)
       } catch (error) {
         logger.warn(
@@ -646,10 +646,10 @@ export class CCV3TemplateEngine implements TemplateEngine {
 
         // Execute the appropriate CBS function with processed args
         if (marker.includes('RANDOM')) {
-          const values = processedArgs.split(',').map(v => v.trim()).filter(v => v.length > 0)
+          const values = processedArgs.split(',').map((v: string) => v.trim()).filter((v: string) => v.length > 0)
           replacement = values[Math.floor(Math.random() * values.length)] || ''
         } else if (marker.includes('PICK')) {
-          const values = processedArgs.split(',').map(v => v.trim()).filter(v => v.length > 0)
+          const values = processedArgs.split(',').map((v: string) => v.trim()).filter((v: string) => v.length > 0)
           const index = cbsContext.turnCount % values.length
           replacement = values[index] || ''
         } else if (marker.includes('ROLL')) {
@@ -689,7 +689,7 @@ export class CCV3TemplateEngine implements TemplateEngine {
       throw new TemplateRenderError(
         'CBS extension failed',
         processedOutput,
-        { code: 'CBS_ERROR', errors: result.errors }
+        { code: 'CBS_ERROR', details: { errors: result.errors } }
       )
     }
 

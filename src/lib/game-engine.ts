@@ -9,6 +9,7 @@ import {
   PromptTemplate,
 } from './types';
 import { GAME, SESSION, LOGGING } from './constants';
+import { getCCV3Adapter, type CCV3CardData } from './ccv3-adapter-simple';
 
 /**
  * 游戏引擎核心类
@@ -30,7 +31,102 @@ export class GameEngine {
   }
 
   /**
-   * 创建新游戏会话
+   * 使用 CCV3 角色卡片创建新游戏会话
+   */
+  async createSessionFromCCV3(
+    ccv3Card: CCV3CardData,
+    playerName: string,
+    userId: string
+  ): Promise<GameSession> {
+    logger.info({
+      msg: 'Creating session from CCV3 card',
+      action: 'createSessionFromCCV3',
+      characterName: ccv3Card.card.data.name,
+      playerName,
+      userId,
+    });
+
+    // 使用适配器将 CCV3 转换为游戏模板
+    const adapter = getCCV3Adapter();
+    const template = adapter.convertToGameTemplate(ccv3Card);
+
+    // 初始化玩家状态
+    const initialPlayer = {
+      id: `player_${Date.now()}`,
+      name: playerName,
+      stats: template.layers.instance.initialStats,
+      inventory: template.layers.instance.initialItems,
+      location: template.layers.instance.startingLocation,
+      health: GAME.DEFAULT_HEALTH,
+      maxHealth: GAME.DEFAULT_HEALTH,
+    };
+
+    // 初始化NPC
+    const npcs = template.layers.world.characters.reduce((acc, char) => {
+      acc[char.id] = {
+        ...char,
+        dialogue: '',
+      };
+      return acc;
+    }, {} as Record<string, any>);
+
+    const sessionId = `${SESSION.TIMESTAMP_PREFIX}${Date.now()}_${Math.random().toString(36).substring(2, 2 + SESSION.SESSION_ID_LENGTH)}`;
+
+    const session: GameSession = {
+      id: sessionId,
+      userId,
+      templateId: template.id,
+      status: 'active',
+      state: {
+        player: initialPlayer,
+        npcs,
+        world: {},
+        turnCount: 0,
+      },
+      history: [],
+      metadata: {
+        createdAt: new Date(),
+        lastActiveAt: new Date(),
+        tokensUsed: 0,
+        totalTurns: 0,
+      },
+      aiProvider: 'openai',
+      // CCV3 特定数据
+      ccv3Data: {
+        card: ccv3Card.card,
+        systemPrompt: ccv3Card.systemPrompt,
+      },
+    };
+
+    // 存储会话
+    this.sessionStore.set(session.id, session);
+    logger.debug({
+      msg: 'CCV3 Session saved',
+      action: 'saveSession',
+      sessionId: session.id,
+    });
+
+    // 异步初始化游戏场景
+    setTimeout(async () => {
+      try {
+        const initialResponse = await this.processTurnInternal(session, undefined);
+        this.addMessageToHistory(session, 'assistant', initialResponse.description);
+      } catch (error) {
+        logger.error({
+          msg: 'CCV3 AI initialization failed',
+          action: 'initializeSceneFailed',
+          sessionId: session.id,
+          error: error instanceof Error ? error.message : 'Unknown error',
+        });
+        this.addMessageToHistory(session, 'assistant', '欢迎来到游戏！请输入您的行动。');
+      }
+    }, LOGGING.DEFAULT_DELAY);
+
+    return session;
+  }
+
+  /**
+   * 创建新游戏会话（传统模板方式）
    */
   async createSession(
     template: PromptTemplate,

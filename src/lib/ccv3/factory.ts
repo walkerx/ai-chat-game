@@ -195,7 +195,7 @@ export function createFactory(config?: FactoryConfiguration): CCV3SystemFactoryC
 /**
  * Default factory instance with production-ready defaults
  */
-const defaultFactory = new CCV3SystemFactory()
+const defaultFactory = new CCV3SystemFactoryClass()
 
 export { defaultFactory }
 

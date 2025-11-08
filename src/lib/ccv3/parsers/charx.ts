@@ -52,10 +52,16 @@ export class CHARXParser implements ICHARXParser {
       // Validate ZIP structure
       const structureValidation = await this.validateStructure(buffer)
       if (!structureValidation.valid) {
+        // Convert ValidationError to ParseError
+        const errors: ParseError[] = (structureValidation.errors || []).map(err => ({
+          code: err.keyword || 'VALIDATION_ERROR',
+          message: err.message,
+          field: err.instancePath
+        }))
         return {
           success: false,
           format: 'charx',
-          errors: structureValidation.errors || [
+          errors: errors.length > 0 ? errors : [
             {
               code: 'INVALID_FORMAT',
               message: 'Invalid CHARX file structure'
@@ -134,10 +140,13 @@ export class CHARXParser implements ICHARXParser {
       })
 
       // Wait for all assets to load
+      const assetFiles = Array.from(Object.values(zip.files))
+        .filter((f: any) => !f.dir && f.name.startsWith('assets/'))
+
       await Promise.all(
-        Array.from(zip.files.values())
-          .filter(f => !f.dir && f.name.startsWith('assets/'))
-          .map(f => f.async('nodebuffer').then(buf => assets.set(`embedded://${f.name}`, buf)))
+        assetFiles.map((f: any) =>
+          (f as any).async('nodebuffer').then((buf: Buffer) => assets.set(`embedded://${f.name}`, buf))
+        )
       )
 
       // Build result
@@ -147,7 +156,8 @@ export class CHARXParser implements ICHARXParser {
         metadata: {
           cardPath: 'card.json',
           assetPaths,
-          totalSize: buffer.length
+          totalSize: buffer.length,
+          entriesCount: assetFiles.length
         }
       }
 

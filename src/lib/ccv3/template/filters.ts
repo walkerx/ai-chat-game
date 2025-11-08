@@ -5,7 +5,7 @@
  * Extends Nunjucks with CCV3-specific and commonly-needed filters
  */
 
-import type { FilterFunction } from 'nunjucks'
+type FilterFunction = (value: unknown, ...args: any[]) => any
 
 // ============================================================================
 // String Filters
@@ -163,66 +163,66 @@ export const join: FilterFunction = function (
 /**
  * Get first element of array
  */
-export const first: FilterFunction = function <T>(arr: T[]): T | string {
-  if (!Array.isArray(arr) || arr.length === 0) {
+export const first: FilterFunction = function <T>(value: unknown): T | string {
+  if (!Array.isArray(value) || value.length === 0) {
     return ''
   }
-  return arr[0]
+  return value[0]
 }
 
 /**
  * Get last element of array
  */
-export const last: FilterFunction = function <T>(arr: T[]): T | string {
-  if (!Array.isArray(arr) || arr.length === 0) {
+export const last: FilterFunction = function <T>(value: unknown): T | string {
+  if (!Array.isArray(value) || value.length === 0) {
     return ''
   }
-  return arr[arr.length - 1]
+  return value[value.length - 1]
 }
 
 /**
  * Get element at index
  */
-export const at: FilterFunction = function <T>(arr: T[], index: number): T | string {
-  if (!Array.isArray(arr)) {
+export const at: FilterFunction = function <T>(value: unknown, index: number): T | string {
+  if (!Array.isArray(value)) {
     return ''
   }
   const i = Number(index)
-  if (i < 0 || i >= arr.length) {
+  if (i < 0 || i >= value.length) {
     return ''
   }
-  return arr[i]
+  return value[i]
 }
 
 /**
  * Random element from array
  */
-export const random: FilterFunction = function <T>(arr: T[]): T | string {
-  if (!Array.isArray(arr) || arr.length === 0) {
+export const random: FilterFunction = function <T>(value: unknown): T | string {
+  if (!Array.isArray(value) || value.length === 0) {
     return ''
   }
-  const index = Math.floor(Math.random() * arr.length)
-  return arr[index]
+  const index = Math.floor(Math.random() * value.length)
+  return value[index]
 }
 
 /**
  * Unique elements in array
  */
-export const unique: FilterFunction = function <T>(arr: T[]): T[] {
-  if (!Array.isArray(arr)) {
+export const unique: FilterFunction = function <T>(value: unknown): T[] {
+  if (!Array.isArray(value)) {
     return []
   }
-  return Array.from(new Set(arr))
+  return Array.from(new Set(value))
 }
 
 /**
  * Sort array
  */
-export const sort: FilterFunction = function <T>(arr: T[], reverse: boolean = false): T[] {
-  if (!Array.isArray(arr)) {
+export const sort: FilterFunction = function <T>(value: unknown, reverse: boolean = false): T[] {
+  if (!Array.isArray(value)) {
     return []
   }
-  const sorted = [...arr].sort((a, b) => {
+  const sorted = [...value].sort((a, b) => {
     if (a < b) return -1
     if (a > b) return 1
     return 0
@@ -233,11 +233,11 @@ export const sort: FilterFunction = function <T>(arr: T[], reverse: boolean = fa
 /**
  * Shuffle array
  */
-export const shuffle: FilterFunction = function <T>(arr: T[]): T[] {
-  if (!Array.isArray(arr)) {
+export const shuffle: FilterFunction = function <T>(value: unknown): T[] {
+  if (!Array.isArray(value)) {
     return []
   }
-  const shuffled = [...arr]
+  const shuffled = [...value]
   for (let i = shuffled.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1))
     ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
@@ -332,10 +332,10 @@ export const date: FilterFunction = function (
   value: unknown,
   format: string = 'YYYY-MM-DD'
 ): string {
-  if (!value) {
+  if (!value || (typeof value === 'object' && Object.keys(value).length === 0)) {
     return ''
   }
-  const date = value instanceof Date ? value : new Date(value)
+  const date = value instanceof Date ? value : new Date(value as string | number)
   if (isNaN(date.getTime())) {
     return ''
   }
@@ -527,7 +527,7 @@ export const allFilters: Record<string, FilterFunction> = {
   // Utility filters
   defaultValue,
   string,
-  number: numberFilter,
+  numberFilter,
   boolean,
   escape,
   stripTags

@@ -167,6 +167,11 @@ export interface GameSession {
     totalTurns: number;
   };
   aiProvider: 'openai' | 'anthropic';
+  // CCV3 特定数据
+  ccv3Data?: {
+    card: any;
+    systemPrompt: string;
+  };
 }
 
 // === Game Context for AI ===

@@ -267,9 +267,12 @@ export function stackLorebooksForCharacter(
   const result = stackLorebooks(characterBook, options)
 
   // Add character-specific metadata
-  result.metadata = {
-    ...result.metadata,
-    characterId
+  const resultWithCharacterId = {
+    ...result,
+    metadata: {
+      ...result.metadata,
+      characterId
+    }
   }
 
   logger.debug(
@@ -277,7 +280,7 @@ export function stackLorebooksForCharacter(
     'Stacked lorebooks for character'
   )
 
-  return result
+  return resultWithCharacterId
 }
 
 /**

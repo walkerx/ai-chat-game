@@ -448,7 +448,7 @@ export function createCharacterBookLifecycleManager(
     maxCacheSize?: number
     maxMemoryUsage?: number
   }
-): CharacterBookLifecycle {
+): ICharacterBookLifecycle {
   return new CCV3CharacterBookLifecycleManager(options)
 }
 

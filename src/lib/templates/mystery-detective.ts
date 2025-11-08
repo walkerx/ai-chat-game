@@ -30,10 +30,22 @@ export const mysteryDetectiveTemplate: PromptTemplate = {
         '最终的推理必须基于收集到的证据',
       ],
       coreMechanics: [
-        '线索收集：逐步发现案件的各个线索',
-        '证据分析：分析线索之间的关联',
-        '嫌疑人询问：获取不在场证明和动机',
-        '推理验证：验证你的推理是否正确',
+        {
+          name: '线索收集',
+          description: '逐步发现案件的各个线索',
+        },
+        {
+          name: '证据分析',
+          description: '分析线索之间的关联',
+        },
+        {
+          name: '嫌疑人询问',
+          description: '获取不在场证明和动机',
+        },
+        {
+          name: '推理验证',
+          description: '验证你的推理是否正确',
+        },
       ],
     },
     genre: {
@@ -75,25 +87,25 @@ export const mysteryDetectiveTemplate: PromptTemplate = {
           id: 'victim',
           name: '受害者',
           description: '案件的中心人物',
-          relationship: 0,
+          relationship: 'unknown',
         },
         {
           id: 'suspect1',
           name: '嫌疑人A',
           description: '与受害者有关联的人',
-          relationship: 0,
+          relationship: 'unknown',
         },
         {
           id: 'suspect2',
           name: '嫌疑人B',
           description: '有动机和机会的人',
-          relationship: 0,
+          relationship: 'unknown',
         },
         {
           id: 'witness',
           name: '目击者',
           description: '可能看到关键信息的人',
-          relationship: 0,
+          relationship: 'unknown',
         },
       ],
       themes: ['悬疑', '推理', '真相', '正义', '人心'],

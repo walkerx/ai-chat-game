@@ -293,7 +293,7 @@ export class CCV3DecoratorValidator {
   /**
    * Validate decorator value against type
    */
-  validateDecoratorValue(name: string, value: unknown): boolean {
+  validateDecoratorValueType(name: string, value: unknown): boolean {
     const type = this.getDecoratorType(name)
     if (!type) {
       return false

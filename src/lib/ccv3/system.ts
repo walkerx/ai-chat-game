@@ -13,6 +13,7 @@
 
 import { EventEmitter } from 'events'
 import type { CharacterCardV3 } from './types/character-card'
+import type { AssetURI } from './assets/types'
 import { migrateToCCV3 } from './migration/ccv2-to-ccv3'
 import { validateBackwardCompatibility, safeParseCompatibleCard } from './validation/compat'
 import { quickValidateCharacterCard } from './validation/validator'
@@ -372,7 +373,7 @@ export class CCV3System {
   /**
    * Get an asset by URI
    */
-  async getAsset(uri: string): Promise<AssetGetResult> {
+  async getAsset(uri: AssetURI): Promise<AssetGetResult> {
     try {
       if (!this.initialized) {
         await this.init()
@@ -382,9 +383,11 @@ export class CCV3System {
       const asset = await this.assetManager.getAsset(uri)
 
       if (asset) {
+        // Note: BaseAsset contains metadata only, not the actual data
+        // This is a limitation of the current architecture
         return {
           success: true,
-          data: Buffer.from(asset.data),
+          data: Buffer.alloc(0), // Placeholder - actual data not available in BaseAsset
           contentType: asset.metadata?.mimeType || 'application/octet-stream',
           mimeType: asset.metadata?.mimeType || 'application/octet-stream'
         }

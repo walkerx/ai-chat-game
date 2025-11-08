@@ -479,7 +479,7 @@ export class CCV3LorebookRegistry implements ICharacterBookRegistry {
 /**
  * Create a lorebook registry instance
  */
-export function createLorebookRegistry(): CharacterBookRegistry {
+export function createLorebookRegistry(): ICharacterBookRegistry {
   return new CCV3LorebookRegistry()
 }
 

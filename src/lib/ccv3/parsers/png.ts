@@ -9,6 +9,8 @@
 import { extractChunks } from 'png-chunks-extract'
 import type {
   PNGParser as IPNGParser,
+  PNGChunk,
+  PNGTextChunk,
   ParseResult,
   ParseError,
   ParseWarning,
@@ -20,12 +22,6 @@ import { CCV3Validator } from '../validation/validator'
 import pino from 'pino'
 
 const logger = pino({ name: 'ccv3-png-parser' })
-
-// PNG chunk interface
-interface PNGChunk {
-  name: string
-  data: Buffer
-}
 
 /**
  * PNG Parser for CCV3 character cards
@@ -233,13 +229,31 @@ export class PNGParser implements IPNGParser {
   /**
    * Extract all PNG chunks
    */
-  async extractChunks(buffer: Buffer): Promise<PNGChunk[]> {
+  async extractChunks(buffer: Buffer): Promise<PNGTextChunk[]> {
     try {
       const chunks = extractChunks(buffer)
-      return chunks.map(chunk => ({
-        name: chunk.name,
-        data: chunk.data
-      }))
+      return chunks.map(chunk => {
+        if (chunk.name === 'tEXt') {
+          const textInfo = this.parseTextChunk({ name: chunk.name, data: chunk.data })
+          if (textInfo) {
+            return {
+              name: chunk.name,
+              data: chunk.data,
+              keyword: textInfo.keyword,
+              text: textInfo.text,
+              compression: 0
+            }
+          }
+        }
+        // Return a default text chunk for non-tEXt chunks
+        return {
+          name: chunk.name,
+          data: chunk.data,
+          keyword: chunk.name,
+          text: '',
+          compression: 0
+        }
+      })
     } catch (err) {
       logger.error({ error: err }, 'Failed to extract PNG chunks')
       // Return empty array instead of throwing to match test expectations
@@ -306,18 +320,13 @@ export class PNGParser implements IPNGParser {
   /**
    * Extract CCV3 data from chunk
    */
-  extractCCV3FromChunk(chunk: PNGChunk): CharacterCardV3 | null {
-    if (chunk.name !== 'tEXt') {
-      return null
-    }
-
-    const chunkInfo = this.parseTextChunk(chunk)
-    if (!chunkInfo || chunkInfo.keyword !== 'ccv3') {
+  extractCCV3FromChunk(chunk: PNGTextChunk): CharacterCardV3 | null {
+    if (chunk.keyword !== 'ccv3') {
       return null
     }
 
     try {
-      const jsonString = Buffer.from(chunkInfo.text, 'base64').toString('utf-8')
+      const jsonString = Buffer.from(chunk.text, 'base64').toString('utf-8')
       return JSON.parse(jsonString) as CharacterCardV3
     } catch (err) {
       logger.error({ error: err }, 'Failed to extract CCV3 from chunk')

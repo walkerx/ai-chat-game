@@ -30,10 +30,22 @@ export const survivalHorrorTemplate: PromptTemplate = {
         '保持冷静，恐慌会导致错误决定',
       ],
       coreMechanics: [
-        '理智系统：监视玩家的心理健康',
-        '资源管理：食物、水、医疗用品有限',
-        '恐惧氛围：逐步增加的紧张感',
-        '生存挑战：面对超自然威胁',
+        {
+          name: '理智系统',
+          description: '监视玩家的心理健康',
+        },
+        {
+          name: '资源管理',
+          description: '食物、水、医疗用品有限',
+        },
+        {
+          name: '恐惧氛围',
+          description: '逐步增加的紧张感',
+        },
+        {
+          name: '生存挑战',
+          description: '面对超自然威胁',
+        },
       ],
     },
     genre: {
@@ -75,19 +87,19 @@ export const survivalHorrorTemplate: PromptTemplate = {
           id: 'ghost',
           name: '神秘幽灵',
           description: '传说中的恐怖存在',
-          relationship: 0,
+          relationship: 'unknown',
         },
         {
           id: 'patient',
           name: '疯狂患者',
           description: '被困的另一个受害者',
-          relationship: 0,
+          relationship: 'unknown',
         },
         {
           id: 'shadow',
           name: '黑暗影子',
           description: '在角落中观察的存在',
-          relationship: 0,
+          relationship: 'unknown',
         },
       ],
       themes: ['恐惧', '生存', '疯狂', '绝望', '逃脱'],

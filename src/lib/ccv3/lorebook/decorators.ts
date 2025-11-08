@@ -58,22 +58,22 @@ export class CCV3DecoratorParser implements DecoratorParser {
    * Parse decorators from lorebook entry content
    */
   async parse(content: string): Promise<DecoratorMap> {
-    const result = this.extractFromText(content)
-    
+    const result = this.extractWithDetails(content)
+
     if (result.errors.length > 0) {
       logger.warn(
         { errors: result.errors },
         'Decorator parsing completed with errors'
       )
     }
-    
+
     return result.decorators
   }
 
   /**
    * Validate a decorator against CCV3 rules
    */
-  async validate(decorator: LorebookDecorator): Promise<boolean> {
+  async validateDecorator(decorator: LorebookDecorator): Promise<boolean> {
     const { name, value } = decorator
 
     // Check if decorator name is supported
@@ -131,12 +131,17 @@ export class CCV3DecoratorParser implements DecoratorParser {
     }
 
     // Validate allowed values
-    if (rule.allowedValues && !rule.allowedValues.includes(value)) {
-      logger.warn(
-        { decoratorName: name, value, allowedValues: rule.allowedValues },
-        'Decorator value not in allowed values'
+    if (rule.allowedValues && value !== undefined) {
+      const isAllowed = rule.allowedValues.some(allowed =>
+        allowed === value || (Array.isArray(value) && allowed === value[0])
       )
-      return false
+      if (!isAllowed) {
+        logger.warn(
+          { decoratorName: name, value, allowedValues: rule.allowedValues },
+          'Decorator value not in allowed values'
+        )
+        return false
+      }
     }
 
     return true
@@ -145,7 +150,18 @@ export class CCV3DecoratorParser implements DecoratorParser {
   /**
    * Extract decorators from text and return clean content
    */
-  extractFromText(text: string): DecoratorExtractionResult {
+  extractFromText(text: string): { content: string; decorators: DecoratorMap } {
+    const result = this.extractWithDetails(text)
+    return {
+      content: result.cleanContent,
+      decorators: result.decorators
+    }
+  }
+
+  /**
+   * Extract decorators from text with full details
+   */
+  extractWithDetails(text: string): DecoratorExtractionResult {
     const decorators: DecoratorMap = new Map()
     const errors: ParseError[] = []
     const warnings: ParseWarning[] = []
@@ -289,8 +305,11 @@ export class CCV3DecoratorParser implements DecoratorParser {
       if (rule.max !== undefined && value > rule.max) return false
     }
 
-    if (rule.allowedValues && !rule.allowedValues.includes(value)) {
-      return false
+    if (rule.allowedValues && value !== undefined) {
+      const isAllowed = rule.allowedValues.some(allowed =>
+        allowed === value || (Array.isArray(value) && allowed === value[0])
+      )
+      if (!isAllowed) return false
     }
 
     return true
@@ -396,7 +415,7 @@ export async function parseDecorators(content: string): Promise<DecoratorMap> {
  */
 export function extractDecorators(text: string): DecoratorExtractionResult {
   const parser = new CCV3DecoratorParser()
-  return parser.extractFromText(text)
+  return parser.extractWithDetails(text)
 }
 
 /**
@@ -404,5 +423,5 @@ export function extractDecorators(text: string): DecoratorExtractionResult {
  */
 export async function validateDecorator(decorator: LorebookDecorator): Promise<boolean> {
   const parser = createDecoratorParser()
-  return parser.validate(decorator)
+  return parser.validateDecorator(decorator)
 }

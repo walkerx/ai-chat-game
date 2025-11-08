@@ -6,8 +6,7 @@
  */
 
 import pino from 'pino'
-import type { CharacterCardV3 } from '../types/character-card'
-import type { ChatMessage } from '../types/context'
+import type { CharacterCardV3, ChatMessage } from '../types/character-card'
 import { createLorebookUpdater, type LorebookUpdater, type LorebookUpdateResult } from '../lorebook'
 import type { LorebookEntry, MatchingContext, MatchingResult } from '../lorebook/types'
 

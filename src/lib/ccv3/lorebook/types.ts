@@ -130,7 +130,7 @@ export interface LorebookMatcher extends MatchingStrategy {
  */
 export interface DecoratorParser {
   parse(content: string): Promise<DecoratorMap>
-  validate(decorator: LorebookDecorator): Promise<boolean>
+  validateDecorator(decorator: LorebookDecorator): Promise<boolean>
   extractFromText(text: string): { content: string; decorators: DecoratorMap }
   getDecoratorNames(): string[]
   isValidDecorator(name: string): boolean

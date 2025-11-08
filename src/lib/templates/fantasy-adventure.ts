@@ -31,10 +31,22 @@ export const fantasyAdventureTemplate: PromptTemplate = {
         '保持游戏世界的一致性和逻辑性',
       ],
       coreMechanics: [
-        '回合制系统：玩家行动 → AI响应 → 新场景',
-        '状态追踪：生命值、属性、背包、位置',
-        '选择分支：每个场景提供2-4个有意义的选择',
-        '进度累积：玩家的选择会影响后续剧情',
+        {
+          name: '回合制系统',
+          description: '玩家行动 → AI响应 → 新场景',
+        },
+        {
+          name: '状态追踪',
+          description: '生命值、属性、背包、位置',
+        },
+        {
+          name: '选择分支',
+          description: '每个场景提供2-4个有意义的选择',
+        },
+        {
+          name: '进度累积',
+          description: '玩家的选择会影响后续剧情',
+        },
       ],
     },
     genre: {
@@ -76,19 +88,19 @@ export const fantasyAdventureTemplate: PromptTemplate = {
           id: 'mentor',
           name: '智慧导师',
           description: '一位年长的法师，指导新手冒险者',
-          relationship: 0,
+          relationship: 'unknown',
         },
         {
           id: 'blacksmith',
           name: '铁匠',
           description: '制作和修理武器装备的工匠',
-          relationship: 0,
+          relationship: 'unknown',
         },
         {
           id: 'merchant',
           name: '商人',
           description: '出售各种稀有物品的行商',
-          relationship: 0,
+          relationship: 'unknown',
         },
       ],
       themes: ['冒险', '友情', '勇气', '智慧', '成长'],

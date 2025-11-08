@@ -346,7 +346,7 @@ export class CCV3GlobalLorebookManager implements IGlobalLorebookManager {
 /**
  * Create a global lorebook manager instance
  */
-export function createGlobalLorebookManager(): GlobalLorebookManager {
+export function createGlobalLorebookManager(): IGlobalLorebookManager {
   return new CCV3GlobalLorebookManager()
 }
 
