@@ -165,12 +165,25 @@ export interface GameSession {
     lastActiveAt: Date;
     tokensUsed: number;
     totalTurns: number;
+    lorebookInjectionCount?: number; // Track total lorebook injections
   };
   aiProvider: 'openai' | 'anthropic';
-  // CCV3 特定数据
   ccv3Data?: {
-    card: any;
-    systemPrompt: string;
+    card: CCV3CharacterCard;
+    adapter: any;
+  };
+  lorebookContext?: {
+    availableEntries: LorebookEntry[];
+    activeEntries: LorebookEntry[];
+    matchedKeys: string[];
+    matchedEntries: Array<{
+      entry: LorebookEntry;
+      matchedKey: string;
+      relevanceScore: number;
+    }>;
+    activationCount: number;
+    lastActivatedAt: Date | null;
+    activatedEntryIds?: Set<string>;
   };
 }
 
@@ -204,4 +217,161 @@ export interface SaveGameRequest {
 export interface ListSessionsRequest {
   userId: string;
   status?: 'active' | 'paused' | 'completed';
+}
+
+// === CCV3 Character Chat Types ===
+
+export interface LorebookEntry {
+  keys: string[];
+  content: string;
+  extensions?: Record<string, any>;
+  enabled: boolean;
+  insertion_order: number;
+  use_regex: boolean;
+  constant: boolean;
+}
+
+export interface Asset {
+  type: 'icon' | 'image' | 'audio';
+  uri: string;
+  name: string;
+  ext: string;
+}
+
+export interface CCV3CharacterCard {
+  spec: string; // "chara_card_v3"
+  spec_version: string; // "3.0"
+  data: {
+    name: string;
+    description?: string;
+    tags: string[];
+    creator?: string;
+    character_version?: string;
+    mes_example?: string;
+    extensions?: Record<string, any>;
+    system_prompt: string;
+    post_history_instructions?: string;
+    first_mes: string;
+    alternate_greetings?: string[];
+    personality: string;
+    scenario?: string;
+    creator_notes?: string;
+    character_book?: {
+      name: string;
+      description?: string;
+      scan_depth: number;
+      token_budget: number;
+      recursive_scanning: boolean;
+      extensions?: Record<string, any>;
+      entries: LorebookEntry[];
+    };
+    assets: Asset[];
+    nickname?: string;
+    creator_notes_multilingual?: Record<string, string>;
+    source?: string[];
+    group_only_greetings?: string[];
+    creation_date?: number;
+    modification_date?: number;
+  };
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+  timestamp: Date;
+  metadata?: {
+    lorebookReferences?: string[];
+    tokenCount?: number;
+    isSummary?: boolean;
+    lorebookActivated?: number; // Number of lorebook entries activated for this message
+  };
+}
+
+export interface LorebookContext {
+  availableEntries: LorebookEntry[];
+  activeEntries: Array<{
+    entry: LorebookEntry;
+    activationCount: number;
+    lastActivated: Date;
+  }>;
+  matchedKeys: Set<string>;
+  maxEntries: number;
+  tokenBudget: number;
+}
+
+export interface CCV3ChatSession {
+  id: string;
+  userId: string;
+  characterId: string;
+  status: 'active' | 'paused' | 'completed' | 'failed';
+  createdAt: Date;
+  lastActiveAt: Date;
+
+  // CCV3-specific state
+  character: {
+    name: string;
+    personality: string;
+    system_prompt: string;
+    scenario: string;
+    lorebook: LorebookEntry[];
+  };
+
+  conversation: {
+    messages: ChatMessage[];
+    context: {
+      compressedHistory: string;
+      activeLorebookKeys: string[];
+      lorebookInjectionCount: number;
+    };
+  };
+
+  metadata: {
+    totalMessages: number;
+    tokenUsage: number;
+    firstGreetingSent: boolean;
+  };
+}
+
+// === CCV3 API Request/Response Types ===
+
+export interface CreateCCV3SessionRequest {
+  characterId: string;
+  playerName: string;
+  userId?: string;
+  initialMessage?: string;
+}
+
+export interface SendMessageRequest {
+  sessionId: string;
+  message: string;
+}
+
+export interface SendMessageResponse {
+  success: boolean;
+  response: {
+    message: ChatMessage;
+    status: 'active' | 'completed' | 'failed';
+    metadata: {
+      lorebookActivated?: string[];
+      tokensUsed: number;
+    };
+  };
+}
+
+export interface CharacterSummary {
+  id: string;
+  name: string;
+  description: string;
+  tags: string[];
+  filePath: string;
+}
+
+export interface SessionSummary {
+  id: string;
+  characterName: string;
+  status: string;
+  lastMessage?: string;
+  lastActiveAt: string;
+  totalMessages: number;
 }

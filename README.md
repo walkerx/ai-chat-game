@@ -8,6 +8,9 @@
 - 🎮 **多游戏类型**: 支持奇幻冒险、推理解谜、生存恐怖等类型
 - 📝 **模板系统**: 通过提示词模板快速创建新游戏
 - 💬 **智能对话**: AI作为游戏主持人提供沉浸式体验
+- 🤖 **CCV3角色聊天**: 与基于Character Card V3格式的AI角色进行自然对话
+- 📚 **动态知识库**: 角色根据对话内容智能引用相关知识条目
+- 💾 **会话持久化**: 聊天历史自动保存，支持断点续聊
 - 📱 **响应式设计**: 完美适配桌面和移动设备
 - 🎨 **现代UI**: 基于Next.js和Tailwind CSS的现代化界面
 
@@ -226,6 +229,218 @@ Content-Type: application/json
   "status": "active|completed|failed"
 }
 ```
+
+## CCV3角色聊天功能
+
+### 功能介绍
+
+CCV3角色聊天是基于Character Card V3格式的AI角色对话系统，让您能够与拥有独特个性、背景故事和知识库的AI角色进行自然对话。
+
+### 快速开始
+
+#### 1. 访问角色页面
+
+打开浏览器访问 [http://localhost:3000/characters](http://localhost:3000/characters)
+
+#### 2. 开始新对话
+
+1. 浏览可用角色列表
+2. 点击任意角色的"开始聊天"按钮
+3. 角色会自动发送欢迎消息
+4. 输入您的消息开始对话
+
+#### 3. 继续已有对话
+
+在角色页面找到"继续聊天"部分，点击任意活跃会话继续之前的对话。
+
+### 核心特性
+
+#### 🎭 角色扮演
+- 每个角色都有独特的个性、背景和对话风格
+- 基于CCV3格式的标准化角色卡片
+- 多种开场白选项，每次对话都有新鲜感
+
+#### 📚 动态知识库（Lorebook）
+- 角色根据对话内容自动引用相关知识
+- 最多同时激活3个最相关的知识条目
+- 支持常显条目（constant）和条件条目
+- 智能关键词匹配算法
+
+**示例lorebook条目：**
+```json
+{
+  "keys": ["dragon", "dragons"],
+  "content": "龙是古老的智慧爬行动物，拥有强大的魔法能力...",
+  "enabled": true,
+  "constant": true
+}
+```
+
+当您提到"龙"时，角色会自然地在回答中引用这段知识。
+
+#### 💾 会话持久化
+- 聊天历史自动保存
+- 支持30天内的断点续聊
+- 多个独立对话互不干扰
+- 会话到期自动清理
+
+### API使用示例
+
+#### 列出可用角色
+
+```typescript
+const response = await fetch('/api/ccv3/characters');
+const data = await response.json();
+```
+
+#### 创建聊天会话
+
+```typescript
+const response = await fetch('/api/ccv3/create-session', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    characterId: 'character-id',
+    playerName: '玩家名称',
+    userId: '用户ID' // 可选
+  })
+});
+
+const session = await response.json();
+console.log(`会话ID: ${session.id}`);
+```
+
+#### 发送消息
+
+```typescript
+const response = await fetch('/api/ccv3/send-message', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    sessionId: 'session-id',
+    message: '你好，告诉我关于这个世界的故事'
+  })
+});
+
+const result = await response.json();
+console.log(`角色回答: ${result.response.message.content}`);
+```
+
+#### 获取会话详情
+
+```typescript
+const response = await fetch('/api/ccv3/session/session-id');
+const session = await response.json();
+
+console.log(`角色: ${session.character.name}`);
+console.log(`消息数: ${session.metadata.totalMessages}`);
+console.log(`知识库引用次数: ${session.metadata.lorebookInjectionCount}`);
+```
+
+### 创建自定义角色
+
+#### 1. 创建角色卡片文件
+
+在 `cards/` 目录下创建 `.json` 文件：
+
+```json
+{
+  "spec": "chara_card_v3",
+  "spec_version": "3.0",
+  "data": {
+    "name": "角色名称",
+    "description": "角色描述",
+    "tags": ["标签1", "标签2"],
+    "system_prompt": "你是...",
+    "personality": "个性特征...",
+    "scenario": "场景设定...",
+    "first_mes": "开场白"
+  }
+}
+```
+
+#### 2. 添加Lorebook（可选）
+
+```json
+{
+  "spec": "chara_card_v3",
+  "data": {
+    "name": "智慧法师",
+    "character_book": {
+      "name": "魔法知识",
+      "entries": [
+        {
+          "keys": ["魔法", "咒语"],
+          "content": "魔法是连接宇宙的能量...",
+          "enabled": true,
+          "constant": true
+        }
+      ]
+    }
+  }
+}
+```
+
+#### 3. 访问新角色
+
+重启开发服务器，新角色将自动出现在角色列表中。
+
+### 高级用法
+
+#### 多用户会话管理
+
+```typescript
+// 为每个用户创建独立会话
+const session1 = await createSession({ userId: 'user-1' });
+const session2 = await createSession({ userId: 'user-2' });
+
+// 列出特定用户的所有会话
+const response = await fetch('/api/ccv3/sessions?userId=user-1');
+```
+
+#### 会话元数据
+
+```typescript
+const session = await getSession(sessionId);
+console.log({
+  totalMessages: session.metadata.totalMessages,
+  tokenUsage: session.metadata.tokenUsage,
+  lorebookInjections: session.metadata.lorebookInjectionCount,
+  lastActiveAt: session.metadata.lastActiveAt
+});
+```
+
+### 完整示例角色
+
+项目中提供了一个完整的示例角色：`cards/example-character.json`
+
+该角色包含：
+- 完整的背景故事和个性设定
+- 8个lorebook条目，涵盖不同主题
+- 多种开场白选项
+- 详细的注释和使用说明
+
+### 故障排除
+
+#### 角色无响应
+- 检查会话状态：`/api/ccv3/session/{id}`
+- 确保会话状态为 `active`
+- 检查API密钥配置
+
+#### Lorebook未激活
+- 确认角色卡片包含 `character_book` 字段
+- 验证条目设置 `"enabled": true`
+- 尝试在消息中使用条目关键词
+- 检查条目大小（建议100-500 tokens）
+
+#### 会话已过期
+- 会话默认30天过期
+- 创建新会话继续对话
+- 定期检查活跃会话列表
+
+### 完整文档
+
+更详细的文档请参考：[CCV3角色聊天完整指南](/docs/ccv3-chat.md)
 
 ## 开发计划
 

@@ -1,0 +1,363 @@
+openapi: 3.0.3
+info:
+  title: CCV3 Character Chat API
+  version: 1.0.0
+  description: API for direct character chat using CCV3 character cards
+servers:
+  - url: http://localhost:3000/api
+    description: Development server
+  - url: https://your-domain.com/api
+    description: Production server
+
+paths:
+  /ccv3/characters:
+    get:
+      summary: List available CCV3 character cards
+      description: Returns a list of all available CCV3 character cards in the @cards directory
+      tags:
+        - Characters
+      responses:
+        '200':
+          description: List of character cards
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  characters:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CharacterSummary'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /ccv3/create-session:
+    post:
+      summary: Create a new CCV3 chat session
+      description: Creates a new chat session with a CCV3 character
+      tags:
+        - Sessions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSessionRequest'
+      responses:
+        '201':
+          description: Session created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateSessionResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Character not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /ccv3/session/{id}:
+    get:
+      summary: Get CCV3 chat session
+      description: Retrieves a specific chat session by ID
+      tags:
+        - Sessions
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Session ID
+      responses:
+        '200':
+          description: Session data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CCV3ChatSession'
+        '404':
+          description: Session not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /ccv3/send-message:
+    post:
+      summary: Send a message to character
+      description: Sends a user message and returns the character's response
+      tags:
+        - Chat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendMessageRequest'
+      responses:
+        '200':
+          description: Character response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SendMessageResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Session not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /ccv3/sessions:
+    get:
+      summary: List user's CCV3 chat sessions
+      description: Returns all chat sessions for the current user
+      tags:
+        - Sessions
+      parameters:
+        - name: userId
+          in: query
+          required: false
+          schema:
+            type: string
+          description: User ID (defaults to 'anonymous')
+      responses:
+        '200':
+          description: List of sessions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sessions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SessionSummary'
+        '500':
+          description: Server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  schemas:
+    CharacterSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Unique character identifier
+        name:
+          type: string
+          description: Character name
+        description:
+          type: string
+          description: Character description
+        tags:
+          type: array
+          items:
+            type: string
+          description: Character tags
+        filePath:
+          type: string
+          description: Path to character card file
+
+    CreateSessionRequest:
+      type: object
+      required:
+        - characterId
+        - playerName
+      properties:
+        characterId:
+          type: string
+          description: ID of the character to chat with
+        playerName:
+          type: string
+          description: Name of the player
+        userId:
+          type: string
+          description: User ID (optional, defaults to 'anonymous')
+        initialMessage:
+          type: string
+          description: Optional initial message from user
+
+    CreateSessionResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        session:
+          $ref: '#/components/schemas/CCV3ChatSession'
+
+    CCV3ChatSession:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Session ID
+        userId:
+          type: string
+          description: User ID
+        characterId:
+          type: string
+          description: Character ID
+        status:
+          type: string
+          enum: [active, paused, completed, failed]
+        character:
+          type: object
+          properties:
+            name:
+              type: string
+            personality:
+              type: string
+            system_prompt:
+              type: string
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChatMessage'
+        metadata:
+          type: object
+          properties:
+            totalMessages:
+              type: number
+            tokenUsage:
+              type: number
+            createdAt:
+              type: string
+              format: date-time
+            lastActiveAt:
+              type: string
+              format: date-time
+
+    ChatMessage:
+      type: object
+      properties:
+        id:
+          type: string
+        role:
+          type: string
+          enum: [user, assistant, system]
+        content:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        metadata:
+          type: object
+          properties:
+            lorebookReferences:
+              type: array
+              items:
+                type: string
+            tokenCount:
+              type: number
+            isSummary:
+              type: boolean
+
+    SendMessageRequest:
+      type: object
+      required:
+        - sessionId
+        - message
+      properties:
+        sessionId:
+          type: string
+          description: Session ID
+        message:
+          type: string
+          description: User message
+          maxLength: 4000
+
+    SendMessageResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        response:
+          type: object
+          properties:
+            message:
+              $ref: '#/components/schemas/ChatMessage'
+            status:
+              type: string
+              enum: [active, completed, failed]
+            metadata:
+              type: object
+              properties:
+                lorebookActivated:
+                  type: array
+                  items:
+                    type: string
+                tokensUsed:
+                  type: number
+
+    SessionSummary:
+      type: object
+      properties:
+        id:
+          type: string
+        characterName:
+          type: string
+        status:
+          type: string
+        lastMessage:
+          type: string
+        lastActiveAt:
+          type: string
+          format: date-time
+        totalMessages:
+          type: number
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+        message:
+          type: string
+        code:
+          type: string
+      required:
+        - error
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+security:
+  - BearerAuth: []

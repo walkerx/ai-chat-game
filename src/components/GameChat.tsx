@@ -1,15 +1,27 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { GameMessage, GameResponse } from '@/lib/types';
+import { GameMessage, GameResponse, ChatMessage } from '@/lib/types';
 
 interface GameChatProps {
   sessionId: string;
   playerName: string;
   onBack: () => void;
+  isCCV3?: boolean;
+  characterName?: string;
+  characterPersonality?: string;
+  characterLorebook?: any[];
 }
 
-export function GameChat({ sessionId, playerName, onBack }: GameChatProps) {
+export function GameChat({
+  sessionId,
+  playerName,
+  onBack,
+  isCCV3 = false,
+  characterName,
+  characterPersonality,
+  characterLorebook
+}: GameChatProps) {
   const [messages, setMessages] = useState<GameMessage[]>([]);
   const [currentInput, setCurrentInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -120,28 +132,48 @@ export function GameChat({ sessionId, playerName, onBack }: GameChatProps) {
   };
 
   return (
-    <div className="flex flex-col h-screen max-h-[100vh]">
+    <div className={`flex flex-col h-screen max-h-[100vh] ${isCCV3 ? 'bg-gray-50' : ''}`}>
       {/* Header */}
-      <header className="bg-gray-900/50 backdrop-blur-sm border-b border-gray-800 p-4 mb-4">
+      <header className={`${isCCV3 ? 'bg-white border-b border-gray-200' : 'bg-gray-900/50 backdrop-blur-sm border-b border-gray-800'} p-4 mb-4`}>
         <div className="max-w-4xl mx-auto flex items-center justify-between">
-          <div>
+          <div className="flex items-center">
             <button
               onClick={onBack}
-              className="text-gray-400 hover:text-white transition-colors mr-4"
+              className={`${isCCV3 ? 'text-gray-600 hover:text-gray-900' : 'text-gray-400 hover:text-white'} transition-colors mr-4`}
             >
               ← 返回
             </button>
-            <h1 className="text-xl font-semibold inline">欢迎，{playerName}</h1>
+            {isCCV3 && characterName ? (
+              <div>
+                <h1 className="text-xl font-semibold text-gray-900">
+                  Chatting with {characterName}
+                </h1>
+                {characterPersonality && (
+                  <p className="text-sm text-gray-500 mt-1">
+                    {characterPersonality.substring(0, 100)}
+                    {characterPersonality.length > 100 ? '...' : ''}
+                  </p>
+                )}
+              </div>
+            ) : (
+              <h1 className="text-xl font-semibold text-gray-400">欢迎，{playerName}</h1>
+            )}
           </div>
           <div className="flex items-center gap-2">
-            <span className={`px-3 py-1 rounded-full text-sm font-medium ${
-              gameStatus === 'active' ? 'bg-green-500/20 text-green-400' :
-              gameStatus === 'completed' ? 'bg-blue-500/20 text-blue-400' :
-              'bg-red-500/20 text-red-400'
-            }`}>
-              {gameStatus === 'active' ? '进行中' :
-               gameStatus === 'completed' ? '已完成' : '失败'}
-            </span>
+            {isCCV3 ? (
+              <span className="px-3 py-1 rounded-full text-sm font-medium bg-blue-500/20 text-blue-600">
+                CCV3 Chat
+              </span>
+            ) : (
+              <span className={`px-3 py-1 rounded-full text-sm font-medium ${
+                gameStatus === 'active' ? 'bg-green-500/20 text-green-400' :
+                gameStatus === 'completed' ? 'bg-blue-500/20 text-blue-400' :
+                'bg-red-500/20 text-red-400'
+              }`}>
+                {gameStatus === 'active' ? '进行中' :
+                 gameStatus === 'completed' ? '已完成' : '失败'}
+              </span>
+            )}
           </div>
         </div>
       </header>
@@ -202,8 +234,8 @@ export function GameChat({ sessionId, playerName, onBack }: GameChatProps) {
         </div>
       </div>
 
-      {/* Current Choices */}
-      {currentChoices.length > 0 && gameStatus === 'active' && (
+      {/* Current Choices - Hidden in CCV3 mode */}
+      {!isCCV3 && currentChoices.length > 0 && gameStatus === 'active' && (
         <div className="px-4 mb-4">
           <div className="max-w-4xl mx-auto">
             <div className="text-sm text-gray-400 mb-2">可执行操作：</div>
@@ -226,7 +258,7 @@ export function GameChat({ sessionId, playerName, onBack }: GameChatProps) {
 
       {/* Input */}
       {gameStatus === 'active' && (
-        <div className="p-4 bg-gray-900/50 backdrop-blur-sm border-t border-gray-800">
+        <div className={`p-4 ${isCCV3 ? 'bg-white border-t border-gray-200' : 'bg-gray-900/50 backdrop-blur-sm border-t border-gray-800'}`}>
           <div className="max-w-4xl mx-auto flex gap-3">
             <textarea
               value={currentInput}
@@ -234,7 +266,11 @@ export function GameChat({ sessionId, playerName, onBack }: GameChatProps) {
               onKeyPress={handleKeyPress}
               placeholder={isLoading ? 'AI正在思考中...' : '输入你的行动或对话...'}
               disabled={isLoading}
-              className="flex-1 game-input resize-none"
+              className={`flex-1 resize-none ${
+                isCCV3
+                  ? 'px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent'
+                  : 'game-input'
+              }`}
               rows={1}
               style={{
                 minHeight: '44px',
@@ -245,7 +281,11 @@ export function GameChat({ sessionId, playerName, onBack }: GameChatProps) {
             <button
               onClick={handleSendMessage}
               disabled={isLoading || !currentInput.trim()}
-              className="game-button px-6"
+              className={`px-6 ${
+                isCCV3
+                  ? 'px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors'
+                  : 'game-button px-6'
+              }`}
             >
               发送
             </button>

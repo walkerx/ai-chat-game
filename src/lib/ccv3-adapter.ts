@@ -1,7 +1,8 @@
 /**
- * CCV3 Adapter - 简化测试版
+ * CCV3 Adapter
  *
- * 直接解析CCV3 JSON，不依赖复杂的CCV3模块
+ * 完整的CCV3角色卡片解析和适配器实现
+ * 支持Character Card V3规范的所有核心功能
  */
 
 import { PromptTemplate, GameContext, GameResponse } from './types'
@@ -32,6 +33,14 @@ export interface SimpleCharacterCard {
     scenario: string
     creator_notes: string
     nickname?: string
+    first_mes: string
+    alternate_greetings: string[]
+    assets: Array<{
+      type: 'icon' | 'image' | 'audio'
+      uri: string
+      name: string
+      ext: string
+    }>
   }
 }
 
@@ -62,7 +71,7 @@ export class CCV3Adapter {
       ...options
     }
 
-    log.info('CCV3 Adapter initialized (Simple Mode)')
+    log.info('CCV3 Adapter initialized')
   }
 
   /**
@@ -83,6 +92,12 @@ export class CCV3Adapter {
       }
 
       const card = cardData as SimpleCharacterCard
+
+      // 确保所有必需字段都有值
+      card.data.first_mes = card.data.first_mes || '你好！'
+      card.data.alternate_greetings = card.data.alternate_greetings || []
+      card.data.assets = card.data.assets || []
+
       const cardId = this.generateCardId(card)
 
       // 缓存卡片
@@ -217,7 +232,7 @@ export class CCV3Adapter {
       },
       responseSchema: this.getResponseSchema(),
       aiParameters: {
-        model: 'gpt-4',
+        model: 'deepseek-v3-1-250821',
         temperature: 0.7,
         maxTokens: 800,
         topP: 0.95

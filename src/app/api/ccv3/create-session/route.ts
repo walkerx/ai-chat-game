@@ -1,62 +1,85 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCCV3Adapter } from '@/lib/ccv3-adapter-simple';
-import { getGameEngine } from '@/lib/game-engine';
+import { ccv3ChatService } from '@/lib/ccv3-chat';
+import { createSessionSchema } from '@/lib/ccv3-schemas';
+import { logger } from '@/lib/logger';
 
 export async function POST(request: NextRequest) {
   try {
-    const { cardData, playerName, userId = 'anonymous' } = await request.json();
+    const data = await request.json();
 
-    if (!cardData || !playerName) {
-      return NextResponse.json(
-        { error: '缺少必要参数' },
-        { status: 400 }
-      );
-    }
+    // 验证请求数据
+    const validatedData = createSessionSchema.parse(data);
 
-    // 使用适配器加载卡片
-    const adapter = getCCV3Adapter();
-    const buffer = Buffer.from(cardData, 'base64');
-    const format = 'json'; // 从 base64 加载默认为 JSON 格式
-
-    const ccv3Card = await adapter.loadCardFromBuffer(buffer, format);
-
-    // 获取游戏引擎
-    const gameEngine = getGameEngine();
+    logger.info({
+      msg: 'POST /api/ccv3/create-session',
+      action: 'createSession',
+      characterId: validatedData.characterId,
+      playerName: validatedData.playerName,
+      userId: validatedData.userId,
+    });
 
     // 创建会话
-    const session = await gameEngine.createSessionFromCCV3(
-      ccv3Card,
-      playerName,
-      userId
-    );
+    const session = await ccv3ChatService.createSession(validatedData);
+
+    logger.info({
+      msg: 'Session created successfully',
+      action: 'createSession',
+      sessionId: session.id,
+      characterName: session.character.name,
+    });
 
     return NextResponse.json({
       success: true,
       session: {
         id: session.id,
+        character: {
+          name: session.character.name,
+          personality: session.character.personality,
+          system_prompt: session.character.system_prompt,
+        },
         status: session.status,
-        templateId: session.templateId,
+        messages: session.conversation.messages,
         metadata: session.metadata,
-        state: {
-          player: {
-            name: session.state.player.name,
-            health: session.state.player.health,
-            maxHealth: session.state.player.maxHealth,
-            stats: session.state.player.stats,
-            inventory: session.state.player.inventory,
-            location: session.state.player.location
-          }
-        }
-      }
+      },
     });
   } catch (error) {
-    console.error('创建 CCV3 会话失败:', error);
+    logger.error({
+      msg: 'Failed to create session',
+      action: 'createSession',
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+    });
+
+    // 处理验证错误
+    if (error instanceof Error && 'issues' in error) {
+      return NextResponse.json(
+        {
+          error: 'Validation failed',
+          message: 'Invalid request data',
+          details: error,
+        },
+        { status: 400 }
+      );
+    }
+
+    // 处理字符未找到错误
+    if (error instanceof Error && error.message.includes('not found')) {
+      return NextResponse.json(
+        {
+          error: 'Character not found',
+          message: error.message,
+        },
+        { status: 404 }
+      );
+    }
+
     return NextResponse.json(
       {
-        error: '创建 CCV3 会话失败',
-        message: error instanceof Error ? error.message : '未知错误'
+        error: 'Failed to create session',
+        message: error instanceof Error ? error.message : 'Unknown error',
       },
       { status: 500 }
     );
   }
 }
+

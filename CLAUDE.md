@@ -208,3 +208,10 @@ Key packages:
 - `prisma@5.8.1` - ORM (not yet integrated)
 - `lucide-react@0.314.0` - Icons
 - `tailwindcss@3.4.1` - Styling
+
+## Active Technologies
+- TypeScript 5.0+ with strict mode enabled (project standard) + Next.js 14, React 18, OpenAI SDK 4.x, Anthropic SDK 0.20.x, Zod 3.22+ for validation (002-ccv3-character-chat)
+- In-memory Map for MVP (following Constitution V), transitioning to database later (002-ccv3-character-chat)
+
+## Recent Changes
+- 002-ccv3-character-chat: Added TypeScript 5.0+ with strict mode enabled (project standard) + Next.js 14, React 18, OpenAI SDK 4.x, Anthropic SDK 0.20.x, Zod 3.22+ for validation

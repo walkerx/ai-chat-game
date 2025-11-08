@@ -57,7 +57,7 @@ export class OpenAIProvider extends BaseAIProvider {
 
   async *stream(request: ChatRequest): AsyncIterable<StreamChunk> {
     const stream = await this.client.chat.completions.create({
-      model: request.model || 'gpt-4',
+      model: request.model || 'deepseek-v3-1-250821',
       messages: request.messages,
       temperature: request.temperature ?? 0.7,
       max_tokens: request.maxTokens ?? 1000,

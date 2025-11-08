@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCCV3Adapter } from '@/lib/ccv3-adapter-simple';
+import { getCCV3Adapter } from '@/lib/ccv3-adapter';
 
 export async function POST(request: NextRequest) {
   try {

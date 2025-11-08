@@ -64,6 +64,64 @@ export default function HomePage() {
         </div>
       </div>
 
+      <div className="mb-8">
+        <div className="bg-gradient-to-r from-purple-900/50 to-blue-900/50 backdrop-blur-sm border border-purple-800 rounded-lg p-8">
+          <div className="flex justify-between items-center mb-6">
+            <div>
+              <h2 className="text-2xl font-semibold mb-2">🤖 CCV3角色聊天</h2>
+              <p className="text-gray-300">与AI角色进行自然对话，体验基于CCV3格式的智能角色扮演</p>
+            </div>
+            <Link href="/characters" className="game-button text-center py-3 px-6 bg-purple-600 hover:bg-purple-700">
+              开始聊天 →
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="bg-black/20 rounded-lg p-4">
+              <div className="flex items-center gap-3 mb-2">
+                <div className="w-8 h-8 bg-purple-500/20 rounded-lg flex items-center justify-center">
+                  <svg className="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                  </svg>
+                </div>
+                <h3 className="font-semibold text-sm">角色扮演</h3>
+              </div>
+              <p className="text-gray-400 text-xs">每个角色都有独特的个性、背景故事和对话风格</p>
+            </div>
+
+            <div className="bg-black/20 rounded-lg p-4">
+              <div className="flex items-center gap-3 mb-2">
+                <div className="w-8 h-8 bg-blue-500/20 rounded-lg flex items-center justify-center">
+                  <svg className="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                  </svg>
+                </div>
+                <h3 className="font-semibold text-sm">动态知识</h3>
+              </div>
+              <p className="text-gray-400 text-xs">根据对话内容自动引用角色相关的知识库条目</p>
+            </div>
+
+            <div className="bg-black/20 rounded-lg p-4">
+              <div className="flex items-center gap-3 mb-2">
+                <div className="w-8 h-8 bg-green-500/20 rounded-lg flex items-center justify-center">
+                  <svg className="w-4 h-4 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+                  </svg>
+                </div>
+                <h3 className="font-semibold text-sm">会话持久化</h3>
+              </div>
+              <p className="text-gray-400 text-xs">聊天历史自动保存，可随时继续之前的对话</p>
+            </div>
+          </div>
+
+          <div className="mt-6 pt-6 border-t border-purple-800/50">
+            <Link href="/characters" className="text-purple-400 hover:text-purple-300 text-sm transition-colors">
+              浏览角色列表 →
+            </Link>
+          </div>
+        </div>
+      </div>
+
       <div className="bg-gray-900/50 backdrop-blur-sm border border-gray-800 rounded-lg p-8">
         <h2 className="text-2xl font-semibold mb-4">引擎特性</h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

@@ -9,7 +9,7 @@ import {
   PromptTemplate,
 } from './types';
 import { GAME, SESSION, LOGGING } from './constants';
-import { getCCV3Adapter, type CCV3CardData } from './ccv3-adapter-simple';
+import { getCCV3Adapter, type CCV3CardData } from './ccv3-adapter';
 
 /**
  * 游戏引擎核心类
@@ -93,8 +93,10 @@ export class GameEngine {
       aiProvider: 'openai',
       // CCV3 特定数据
       ccv3Data: {
-        card: ccv3Card.card,
-        systemPrompt: ccv3Card.systemPrompt,
+        card: ccv3Card.card as any,
+        adapter: {
+          systemPrompt: ccv3Card.systemPrompt,
+        },
       },
     };
 
@@ -330,37 +332,6 @@ export class GameEngine {
   }
 
   /**
-   * 获取会话
-   */
-  getSession(sessionId: string): GameSession | undefined {
-    logger.debug({
-      msg: 'Attempting to get session',
-      action: 'getSession',
-      sessionId,
-      sessionStoreSize: this.sessionStore.size,
-      allSessionIds: Array.from(this.sessionStore.keys()),
-    });
-    const session = this.sessionStore.get(sessionId);
-    if (!session) {
-      logger.debug({
-        msg: 'Session not found',
-        action: 'sessionNotFound',
-        sessionId,
-      });
-    }
-    return session;
-  }
-
-  /**
-   * 获取用户的所有会话
-   */
-  getUserSessions(userId: string): GameSession[] {
-    return Array.from(this.sessionStore.values()).filter(
-      session => session.userId === userId
-    );
-  }
-
-  /**
    * 保存会话到持久化存储
    */
   async saveSession(sessionId: string): Promise<void> {
@@ -388,13 +359,6 @@ export class GameEngine {
       sessionId,
     });
     return null;
-  }
-
-  /**
-   * 删除会话
-   */
-  deleteSession(sessionId: string): void {
-    this.sessionStore.delete(sessionId);
   }
 
   /**
@@ -449,10 +413,164 @@ export class GameEngine {
   }
 
   /**
-   * 获取当前存储的所有session ID（调试用）
+   * 获取特定session
+   */
+  getSession(sessionId: string): GameSession | null {
+    return this.sessionStore.get(sessionId) || null;
+  }
+
+  /**
+   * 列出用户的CCV3聊天会话
+   * 自动过滤已过期的会话（30天不活跃）
+   */
+  listUserCCV3Sessions(userId: string): GameSession[] {
+    // 清理过期会话
+    this.cleanupExpiredSessions();
+
+    return Array.from(this.sessionStore.values())
+      .filter(session => {
+        // 检查是否是CCV3会话
+        if (!session.ccv3Data) return false;
+
+        // 检查用户匹配
+        if (session.userId !== userId) return false;
+
+        // 检查是否过期
+        return !this.isSessionExpired(session);
+      })
+      .sort((a, b) => b.metadata.lastActiveAt.getTime() - a.metadata.lastActiveAt.getTime());
+  }
+
+  /**
+   * 列出用户的所有会话（游戏模板 + CCV3）
+   * 自动过滤已过期的会话（30天不活跃）
+   */
+  listUserSessions(userId: string): GameSession[] {
+    // 清理过期会话
+    this.cleanupExpiredSessions();
+
+    return Array.from(this.sessionStore.values())
+      .filter(session => {
+        // 检查用户匹配
+        if (session.userId !== userId) return false;
+
+        // 检查是否过期
+        return !this.isSessionExpired(session);
+      })
+      .sort((a, b) => b.metadata.lastActiveAt.getTime() - a.metadata.lastActiveAt.getTime());
+  }
+
+  /**
+   * 删除会话
+   */
+  deleteSession(sessionId: string): boolean {
+    const deleted = this.sessionStore.delete(sessionId);
+    if (deleted) {
+      logger.debug({
+        msg: 'Session deleted',
+        action: 'deleteSession',
+        sessionId,
+        sessionStoreSize: this.sessionStore.size,
+      });
+    }
+    return deleted;
+  }
+
+  /**
+   * 更新会话状态
+   */
+  updateSessionStatus(sessionId: string, status: 'active' | 'paused' | 'completed' | 'failed'): boolean {
+    const session = this.sessionStore.get(sessionId);
+    if (session) {
+      session.status = status;
+      session.metadata.lastActiveAt = new Date();
+      logger.debug({
+        msg: 'Session status updated',
+        action: 'updateSessionStatus',
+        sessionId,
+        newStatus: status,
+      });
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * 检查会话是否已过期（30天不活跃）
+   */
+  private isSessionExpired(session: GameSession): boolean {
+    const EXPIRY_DAYS = 30;
+    const now = new Date();
+    const lastActive = new Date(session.metadata.lastActiveAt);
+    const daysSinceLastActive = (now.getTime() - lastActive.getTime()) / (1000 * 60 * 60 * 24);
+
+    return daysSinceLastActive > EXPIRY_DAYS;
+  }
+
+  /**
+   * 清理过期的会话
+   * 自动删除30天不活跃的会话以释放内存
+   */
+  private cleanupExpiredSessions(): void {
+    const beforeCount = this.sessionStore.size;
+    const expiredSessions: string[] = [];
+
+    for (const [sessionId, session] of this.sessionStore.entries()) {
+      if (this.isSessionExpired(session)) {
+        expiredSessions.push(sessionId);
+      }
+    }
+
+    // 删除过期会话
+    for (const sessionId of expiredSessions) {
+      this.sessionStore.delete(sessionId);
+    }
+
+    if (expiredSessions.length > 0) {
+      const afterCount = this.sessionStore.size;
+      logger.info({
+        msg: 'Cleaned up expired sessions',
+        action: 'cleanupExpiredSessions',
+        expiredCount: expiredSessions.length,
+        beforeCount,
+        afterCount,
+        expiredSessionIds: expiredSessions,
+      });
+    }
+  }
+
+  /**
+   * 获取所有会话ID（用于调试）
    */
   getAllSessionIds(): string[] {
     return Array.from(this.sessionStore.keys());
+  }
+
+  /**
+   * 获取会话存储统计信息
+   */
+  getSessionStoreStats(): {
+    totalSessions: number;
+    ccv3Sessions: number;
+    activeSessions: number;
+    expiredSessions: number;
+  } {
+    let ccv3Sessions = 0;
+    let activeSessions = 0;
+    let expiredSessions = 0;
+
+    for (const session of this.sessionStore.values()) {
+      if (session.ccv3Data) ccv3Sessions++;
+      if (session.status === 'active') activeSessions++;
+      if (this.isSessionExpired(session)) expiredSessions++;
+    }
+
+    return {
+      totalSessions: this.sessionStore.size,
+      ccv3Sessions,
+      activeSessions,
+      expiredSessions,
+    };
   }
 }
 
