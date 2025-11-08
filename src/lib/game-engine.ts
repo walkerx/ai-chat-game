@@ -10,6 +10,8 @@ import {
 } from './types';
 import { GAME, SESSION, LOGGING } from './constants';
 import { getCCV3Adapter, type CCV3CardData } from './ccv3-adapter';
+import * as fs from 'fs';
+import * as path from 'path';
 
 /**
  * 游戏引擎核心类
@@ -375,25 +377,85 @@ export class GameEngine {
       throw new Error(`Session not found: ${sessionId}`);
     }
 
-    // TODO: 实现持久化到数据库
-    logger.info({
-      msg: 'Saving session to persistent storage',
-      action: 'saveSession',
-      sessionId,
-    });
+    try {
+      const storageDir = path.join(process.cwd(), 'data', 'sessions');
+      await fs.promises.mkdir(storageDir, { recursive: true });
+
+      const sessionFile = path.join(storageDir, `${sessionId}.json`);
+      const sessionData = JSON.stringify(session, null, 2);
+
+      await fs.promises.writeFile(sessionFile, sessionData, 'utf-8');
+
+      logger.info({
+        msg: 'Session saved to persistent storage',
+        action: 'saveSession',
+        sessionId,
+        filePath: sessionFile,
+        sizeBytes: sessionData.length,
+      });
+    } catch (error) {
+      logger.error({
+        msg: 'Failed to save session to persistent storage',
+        action: 'saveSession',
+        sessionId,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      });
+      throw error;
+    }
   }
 
   /**
    * 加载会话
    */
   async loadSession(sessionId: string): Promise<GameSession | null> {
-    // TODO: 从数据库加载
-    logger.info({
-      msg: 'Loading session from persistent storage',
-      action: 'loadSession',
-      sessionId,
-    });
-    return null;
+    try {
+      const storageDir = path.join(process.cwd(), 'data', 'sessions');
+      const sessionFile = path.join(storageDir, `${sessionId}.json`);
+
+      const sessionData = await fs.promises.readFile(sessionFile, 'utf-8');
+      const session = JSON.parse(sessionData) as GameSession;
+
+      // 恢复Date对象
+      session.metadata.createdAt = new Date(session.metadata.createdAt);
+      session.metadata.lastActiveAt = new Date(session.metadata.lastActiveAt);
+      session.history = session.history.map(msg => ({
+        ...msg,
+        timestamp: new Date(msg.timestamp),
+      }));
+
+      // 恢复lorebook context中的日期
+      if (session.lorebookContext?.lastActivatedAt) {
+        session.lorebookContext.lastActivatedAt = new Date(session.lorebookContext.lastActivatedAt);
+      }
+
+      logger.info({
+        msg: 'Session loaded from persistent storage',
+        action: 'loadSession',
+        sessionId,
+        filePath: sessionFile,
+        turnCount: session.state.turnCount,
+        historyLength: session.history.length,
+      });
+
+      return session;
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+        logger.info({
+          msg: 'Session not found in persistent storage',
+          action: 'loadSession',
+          sessionId,
+        });
+        return null;
+      }
+
+      logger.error({
+        msg: 'Failed to load session from persistent storage',
+        action: 'loadSession',
+        sessionId,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      });
+      throw error;
+    }
   }
 
   /**
@@ -438,12 +500,32 @@ export class GameEngine {
    * 关闭引擎，清理资源
    */
   async shutdown(): Promise<void> {
-    // TODO: 保存所有活跃会话
     logger.info({
-      msg: 'Shutting down game engine, clearing sessions',
+      msg: 'Shutting down game engine, saving all active sessions',
       action: 'shutdown',
-      sessionCount: this.sessionStore.size,
+      activeSessionCount: this.sessionStore.size,
     });
+
+    // 保存所有活跃会话
+    const savePromises = Array.from(this.sessionStore.values())
+      .filter(session => session.status === 'active')
+      .map(session => this.saveSession(session.id));
+
+    try {
+      await Promise.all(savePromises);
+      logger.info({
+        msg: 'All active sessions saved successfully',
+        action: 'shutdown',
+        savedSessionCount: savePromises.length,
+      });
+    } catch (error) {
+      logger.error({
+        msg: 'Failed to save some sessions during shutdown',
+        action: 'shutdown',
+        error: error instanceof Error ? error.message : 'Unknown error',
+      });
+    }
+
     this.sessionStore.clear();
   }
 

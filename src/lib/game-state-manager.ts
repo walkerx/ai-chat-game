@@ -102,15 +102,79 @@ export class GameStateManager {
       return '游戏刚开始';
     }
 
-    // TODO: 实现更智能的摘要算法
-    // 当前：简单提取关键事件
-    const events = messages
-      .filter(msg => msg.role !== 'system')
-      .slice(-5) // Keep last 5 messages for summary
-      .map(msg => msg.content.substring(0, GAME.SUBSTRING_PREVIEW_LENGTH))
-      .join('; ');
+    // 分析对话内容，提取关键信息
+    const keyEvents: string[] = [];
+    const playerActions: string[] = [];
+    const npcInteractions: string[] = [];
+    const locationChanges: string[] = [];
+    const itemChanges: string[] = [];
 
-    return events || '无重要事件';
+    for (const message of messages) {
+      if (message.role === 'assistant') {
+        const content = message.content.toLowerCase();
+
+        // 提取位置变化
+        if (content.includes('前往') || content.includes('走进') || content.includes('来到')) {
+          const locationMatch = content.match(/(?:前往|走进|来到)\s*([^\n。！!]+)/);
+          if (locationMatch) {
+            locationChanges.push(locationMatch[1].trim());
+          }
+        }
+
+        // 提取物品获得
+        if (content.includes('获得') || content.includes('得到') || content.includes('捡到')) {
+          const itemMatch = content.match(/(?:获得|得到|捡到)\s*([^\n。！!]+)/);
+          if (itemMatch) {
+            itemChanges.push(itemMatch[1].trim());
+          }
+        }
+
+        // 提取NPC交互
+        if (content.includes('对') && content.includes('说')) {
+          const npcMatch = content.match(/对\s*([^\n说]+)\s*说/);
+          if (npcMatch) {
+            npcInteractions.push(npcMatch[1].trim());
+          }
+        }
+      } else if (message.role === 'user') {
+        // 记录玩家重要行动
+        const action = message.content.trim();
+        if (action.length > 0 && action.length < 100) {
+          playerActions.push(action);
+        }
+      }
+    }
+
+    // 构建摘要
+    const summaryParts: string[] = [];
+
+    if (locationChanges.length > 0) {
+      const uniqueLocations = [...new Set(locationChanges)].slice(0, 3);
+      summaryParts.push(`位置变化: ${uniqueLocations.join(' → ')}`);
+    }
+
+    if (itemChanges.length > 0) {
+      const uniqueItems = [...new Set(itemChanges)].slice(0, 5);
+      summaryParts.push(`获得物品: ${uniqueItems.join('、')}`);
+    }
+
+    if (npcInteractions.length > 0) {
+      const uniqueNPCs = [...new Set(npcInteractions)].slice(0, 3);
+      summaryParts.push(`NPC交互: ${uniqueNPCs.join('、')}`);
+    }
+
+    if (playerActions.length > 0) {
+      const recentActions = playerActions.slice(-3);
+      summaryParts.push(`玩家行动: ${recentActions.join('; ')}`);
+    }
+
+    if (summaryParts.length === 0) {
+      return messages.length > 0
+        ? `游戏进行了${messages.length}轮对话，玩家在探索世界。`
+        : '游戏刚开始，尚未发生重要事件。';
+    }
+
+    return summaryParts.join(' | ');
   }
 
   /**

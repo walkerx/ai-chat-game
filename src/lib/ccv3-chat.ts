@@ -263,9 +263,24 @@ export class CCV3ChatService {
 
       for (const key of entry.keys) {
         if (entry.use_regex) {
-          // TODO: 实现正则表达式匹配
-          // Currently skip regex matching
-          continue;
+          try {
+            // 编译正则表达式
+            const regex = new RegExp(key, 'i');
+            if (regex.test(lowerText)) {
+              // 对于正则匹配，添加完整的匹配信息
+              matchedEntries.push({
+                entry,
+                matchedKey: key,
+                score: entry.constant ? 10 : 1,
+                relevanceScore: 1.0,
+              });
+              matchedKeys.add(key);
+              break; // 找到匹配就跳出
+            }
+          } catch (error) {
+            // 正则表达式无效，记录错误但继续
+            console.warn(`Invalid regex pattern in lorebook entry: ${key}`, error);
+          }
         } else {
           // Enhanced key matching with relevance scoring
           const lowerKey = key.toLowerCase();
