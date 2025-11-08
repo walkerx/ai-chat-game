@@ -162,9 +162,19 @@ class CCV3SystemFactoryClass {
   }
 }
 
-// Export the class as both named and default
-export const CCV3SystemFactory = CCV3SystemFactoryClass
-export { CCV3SystemFactoryClass as default }
+/**
+ * Factory function that can be called without 'new' keyword
+ * Supports both factory pattern: CCV3SystemFactory() and class pattern: new CCV3SystemFactory()
+ */
+export function CCV3SystemFactory(config?: FactoryConfiguration): CCV3SystemFactoryClass {
+  return new CCV3SystemFactoryClass(config)
+}
+
+// Make it callable as a constructor too
+(CCV3SystemFactory as any).prototype = CCV3SystemFactoryClass.prototype
+
+// Also export the class for those who prefer the class syntax
+export { CCV3SystemFactoryClass }
 
 // ============================================================================
 // Factory Function Wrapper

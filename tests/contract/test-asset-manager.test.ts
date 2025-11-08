@@ -10,11 +10,8 @@
  */
 
 import { describe, test, expect, beforeAll, beforeEach, afterEach, afterAll } from '@jest/globals'
-import type {
-  AssetManager,
-  AssetURI,
-  CharacterAsset
-} from '../../src/lib/ccv3/types/character-card'
+import { CCV3AssetManager, createAssetManager } from '../../src/lib/ccv3/assets/manager'
+import type { AssetManager, AssetURI } from '../../src/lib/ccv3/assets/types'
 
 // Mock assets for testing
 const mockImageData = Buffer.from('fake-image-data')
@@ -24,8 +21,45 @@ const mockJsonData = Buffer.from('{"test": "data"}')
 describe('Contract: AssetManager', () => {
   let assetManager: AssetManager
 
-  beforeAll(() => {
-    // TBD: Initialize asset manager
+  beforeAll(async () => {
+    // Initialize asset manager with default config
+    assetManager = createAssetManager({
+      cache: {
+        maxEntries: 100,
+        maxSize: 10 * 1024 * 1024, // 10MB
+        ttl: 5 * 60 * 1000, // 5 minutes
+        lru: true
+      },
+      loadTimeout: 5000,
+      maxConcurrentLoads: 3,
+      enableValidation: true,
+      enableMetrics: true
+    })
+
+    await assetManager.initialize()
+  })
+
+  afterAll(async () => {
+    if (assetManager) {
+      await assetManager.shutdown()
+    }
+  })
+
+  describe('Asset Manager Lifecycle', () => {
+    test('should initialize with configuration', async () => {
+      expect(assetManager).toBeDefined()
+      expect(typeof assetManager.getAsset).toBe('function')
+      expect(typeof assetManager.clearCache).toBe('function')
+      expect(typeof assetManager.getCacheStats).toBe('function')
+    })
+
+    test('should support configuration updates', async () => {
+      assetManager.updateConfig({
+        maxConcurrentLoads: 10
+      })
+      const config = assetManager.getConfig()
+      expect(config.maxConcurrentLoads).toBe(10)
+    })
   })
 
   describe('Asset URI Schemes', () => {

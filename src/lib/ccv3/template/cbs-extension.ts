@@ -249,7 +249,7 @@ export class CCV3CBSExtension implements CBSExtension {
       case 'pick':
         return /\{\{pick:([^}]+)\}\}/g
       case 'roll':
-        return /\{\{roll(?::([^}]+))?\}\}/g
+        return /\{\{roll(?::([^}]+?))?\}\}/g
       case 'comment':
         return /\{\{comment:([^}]+)\}\}/g
       case 'hidden_key':
@@ -260,6 +260,71 @@ export class CCV3CBSExtension implements CBSExtension {
         // Custom function pattern
         return new RegExp(`\\{\\{${name}:([^}]+)\\}\\}`, 'g')
     }
+  }
+
+  /**
+   * Process nested CBS functions in a string
+   */
+  private async processNestedCBS(
+    input: string,
+    context: CBSContext,
+    depth: number = 0,
+    excludeName?: string
+  ): Promise<string> {
+    if (depth > this.config.maxRecursionDepth) {
+      return input
+    }
+
+    logger.debug(
+      { input, depth, excludeName },
+      'processNestedCBS: starting'
+    )
+
+    let result = input
+
+    // Process each function that might appear in arguments
+    for (const [name, handler] of this.getFunctionHandlers()) {
+      // Skip excluded function to prevent recursion
+      if (excludeName && name === excludeName) {
+        continue
+      }
+
+      const pattern = this.getFunctionPattern(name)
+      let match
+
+      while ((match = pattern.exec(result)) !== null) {
+        const [, fullMatch, argsString] = match
+        const args = this.parseArguments(argsString || '')
+
+        logger.debug(
+          { name, fullMatch, argsString, args },
+          'processNestedCBS: found function'
+        )
+
+        try {
+          const output = await handler(args, context)
+          logger.debug(
+            { name, output },
+            'processNestedCBS: function output'
+          )
+          result = result.replace(fullMatch, output)
+        } catch (error) {
+          // On error, leave as is
+        }
+      }
+    }
+
+    // If more CBS functions remain, recurse
+    if (this.hasCBSFunctions(result) && depth < this.config.maxRecursionDepth) {
+      return this.processNestedCBS(result, context, depth + 1, excludeName)
+    }
+
+    logger.debug(
+      { result },
+      'processNestedCBS: final result'
+    )
+
+    return result
   }
 
   /**
@@ -382,15 +447,30 @@ export class CCV3CBSExtension implements CBSExtension {
   /**
    * Handle {{pick:a,b,c}} function (deterministic)
    */
-  private handlePick(args: string[], context: CBSContext): string {
+  private async handlePick(args: string[], context: CBSContext): Promise<string> {
     if (args.length === 0) {
       return ''
     }
 
+    // Recursively process CBS functions in arguments (excluding 'pick' to avoid recursion)
+    const processedArgs = await Promise.all(
+      args.map(arg => this.processNestedCBS(arg, context, 0, 'pick'))
+    )
+
+    logger.debug(
+      { args, processedArgs },
+      'handlePick: processing arguments'
+    )
+
     // Use first arg as comma-separated list, or use all args
-    const values = args.length === 1 && args[0].includes(',')
-      ? args[0].split(',').map(s => s.trim())
-      : args
+    const values = processedArgs.length === 1 && processedArgs[0].includes(',')
+      ? processedArgs[0].split(',').map(s => s.trim())
+      : processedArgs
+
+    logger.debug(
+      { values },
+      'handlePick: values for selection'
+    )
 
     if (values.length === 0) {
       return ''
@@ -399,7 +479,14 @@ export class CCV3CBSExtension implements CBSExtension {
     // Deterministic selection based on turn count and seed
     const seed = this.config.randomSeed + context.turnCount
     const index = Math.abs(this.seededRandom(seed)) % values.length
-    return values[index]
+    const selected = values[index]
+
+    logger.debug(
+      { index, selected },
+      'handlePick: selected value'
+    )
+
+    return selected
   }
 
   /**

@@ -205,7 +205,7 @@ export class CCV3TemplateEngine implements TemplateEngine {
         this.validateTemplate(template)
       }
 
-      // Preprocess template (handle angle bracket syntax)
+      // Preprocess template (handle angle bracket syntax and CBS functions)
       const preprocessedTemplate = this.preprocessTemplate(template, context)
 
       // Build Nunjucks context
@@ -369,6 +369,8 @@ export class CCV3TemplateEngine implements TemplateEngine {
    * Converts {{<bot>}} to {{char}}, {{<user>}} to {{user}}, {{<name>}} to {{name}}, and CBS functions to special markers
    */
   private preprocessTemplate(template: string, context: TemplateRenderContext): string {
+    console.log('[PREPROCESS] Starting with template:', template)
+
     // First, handle angle bracket syntax
     // Handle {{<bot>}} - replace with character name variable
     let processed = template.replace(/{{<\s*bot\s*>}}/g, '{{char}}')
@@ -388,18 +390,23 @@ export class CCV3TemplateEngine implements TemplateEngine {
       return extractedName
     })
 
+    console.log('[PREPROCESS] After angle bracket processing:', processed)
+
     // Store CBS function calls in context for later processing
     const cbsMarkers: Array<{ marker: string; original: string; args: string }> = []
 
     // Replace CBS functions with Nunjucks-compatible markers
     // Parse CBS functions recursively to handle nesting
     const cbsMarkersMap: Record<string, string> = {}
+    console.log('[PREPROCESS] Calling extractAndReplaceCBSFunctions...')
     processed = this.extractAndReplaceCBSFunctions(processed, cbsMarkers, cbsMarkersMap)
+    console.log('[PREPROCESS] After CBS extraction:', processed)
 
     // Store markers in context for later retrieval
     ;(context as any).__cbsMarkers = cbsMarkers
     ;(context as any).__cbsMarkersMap = cbsMarkersMap
 
+    console.log('[PREPROCESS] Final processed template:', processed)
     return processed
   }
 
@@ -414,18 +421,27 @@ export class CCV3TemplateEngine implements TemplateEngine {
     let result = template
     let pos = 0
 
-    while (pos < template.length) {
+    console.log('[CBS-EXTRACT] Starting:', template)
+    logger.debug({ template, pos }, 'extractAndReplaceCBSFunctions: starting')
+
+    while (pos < result.length) {
       // Look for CBS function patterns
-      const start = template.indexOf('{{', pos)
+      const start = result.indexOf('{{', pos)
       if (start === -1) break
 
       // Check if it's a CBS function by looking for random:, pick:, or roll:
-      const afterBrace = template.indexOf(':', start + 2)
-      const nextBrace = template.indexOf('}}', start + 2)
+      const afterBrace = result.indexOf(':', start + 2)
+      const nextBrace = result.indexOf('}}', start + 2)
+
+      console.log('[CBS-EXTRACT] Checking position:', { start, afterBrace, nextBrace, pos })
+      logger.debug({ start, afterBrace, nextBrace, pos }, 'extractAndReplaceCBSFunctions: checking position')
 
       if (afterBrace !== -1 && nextBrace !== -1 && afterBrace < nextBrace) {
-        // Extract the function name
-        const funcNameMatch = template.substring(start + 2, afterBrace).trim().match(/^(random|pick|roll)$/i)
+        // Extract the function name - match all supported CBS functions that use colon syntax
+        const funcNameMatch = result.substring(start + 2, afterBrace).trim().match(/^(random|pick|roll|comment|hidden_key|reverse)$/i)
+
+        console.log('[CBS-EXTRACT] Function name match:', { funcNameMatch, funcName: funcNameMatch?.[1] })
+        logger.debug({ funcNameMatch, funcName: funcNameMatch?.[1] }, 'extractAndReplaceCBSFunctions: function name match')
 
         if (funcNameMatch) {
           // Found a CBS function! Now find its matching closing brace
@@ -436,46 +452,66 @@ export class CCV3TemplateEngine implements TemplateEngine {
           let argsString = ''
           let fullMatch = ''
 
+          console.log('[CBS-EXTRACT] Processing CBS function:', funcName)
+          logger.debug({ funcName, template: result.substring(start, start + 30) }, 'extractAndReplaceCBSFunctions: processing CBS function')
+
           // Count braces to find the matching }}
-          while (i < template.length && braceCount > 0) {
-            if (template[i] === '{' && template[i - 1] === '{') {
+          while (i < result.length && braceCount > 0) {
+            if (result[i] === '{' && i + 1 < result.length && result[i + 1] === '{') {
               braceCount++
-            } else if (template[i] === '}' && template[i - 1] === '}') {
+              i += 2 // Skip both braces
+            } else if (result[i] === '}' && i + 1 < result.length && result[i + 1] === '}') {
               braceCount--
               if (braceCount === 0) {
                 // Found the end!
-                fullMatch = template.substring(start, i + 2)
-                argsString = template.substring(contentStart, i).trim()
+                i += 2 // Move past both closing braces
+                fullMatch = result.substring(start, i)
+                argsString = result.substring(contentStart, i - 2).trim()
+                console.log('[CBS-EXTRACT] Found complete function:', { fullMatch, argsString, resultLength: result.length })
+                logger.debug({ fullMatch, argsString, resultLength: result.length }, 'extractAndReplaceCBSFunctions: found complete function')
                 break
               }
+              i += 2 // Move past both braces
+            } else {
+              i++ // Move to next character
             }
-            i++
           }
 
           if (braceCount === 0) {
             // Recursively process nested CBS functions in args first
+            console.log('[CBS-EXTRACT] Recursing on args:', argsString)
+            logger.debug({ argsString }, 'extractAndReplaceCBSFunctions: recursing on args')
             const processedArgs = this.extractAndReplaceCBSFunctions(argsString, cbsMarkers, cbsMarkersMap)
 
             // Create marker and store in array
             const marker = `__CBS_${funcName.toUpperCase()}_${cbsMarkers.length}__`
             const actualArgs = processedArgs !== argsString ? processedArgs : argsString
+            console.log('[CBS-EXTRACT] Creating marker:', { marker, actualArgs })
+            logger.debug({ marker, actualArgs }, 'extractAndReplaceCBSFunctions: creating marker')
+
             cbsMarkers.push({ marker, original: fullMatch, args: actualArgs })
             cbsMarkersMap[marker] = '' // Initialize marker variable
 
             // Replace in result
+            console.log('[CBS-EXTRACT] Before replace:', { resultLength: result.length, result, fullMatch, marker })
             result = result.replace(fullMatch, marker)
+            console.log('[CBS-EXTRACT] After replace:', { resultLength: result.length, result, markerCount: cbsMarkers.length + 1 })
+            logger.debug({ result }, 'extractAndReplaceCBSFunctions: replaced in result')
 
-            // Continue from after this CBS function
-            pos = start + marker.length
+            // Reset pos to 0 to re-scan from beginning for outer functions
+            // This ensures we find functions that contain the one we just processed
+            pos = 0
             continue
           }
         }
       }
 
-      // Not a CBS function or couldn't parse, move forward
-      pos = start + 2
+      // Not a CBS function or couldn't parse, move forward past the {{
+      pos = start + 4
     }
 
+    console.log('[CBS-EXTRACT] Complete:', { result, markerCount: cbsMarkers.length })
+    logger.debug({ result, markerCount: cbsMarkers.length }, 'extractAndReplaceCBSFunctions: complete')
     return result
   }
 
