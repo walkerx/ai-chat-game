@@ -34,12 +34,13 @@ function CCV3ChatContent() {
   const [session, setSession] = useState<any>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingSession, setIsLoadingSession] = useState(false);
+  const [isLoadingMessage, setIsLoadingMessage] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const fetchSession = useCallback(async () => {
     try {
-      setIsLoading(true);
+      setIsLoadingSession(true);
       const response = await fetch(`/api/ccv3/session/${sessionId}`);
 
       if (!response.ok) {
@@ -56,12 +57,12 @@ function CCV3ChatContent() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load session');
     } finally {
-      setIsLoading(false);
+      setIsLoadingSession(false);
     }
   }, [sessionId]);
 
   const sendMessage = async () => {
-    if (!input.trim() || isLoading || !sessionId) return;
+    if (!input.trim() || isLoadingMessage || !sessionId) return;
 
     const userMessage: ChatMessage = {
       id: `msg_${Date.now()}`,
@@ -73,7 +74,7 @@ function CCV3ChatContent() {
     // 立即显示用户消息
     setMessages(prev => [...prev, userMessage]);
     setInput('');
-    setIsLoading(true);
+    setIsLoadingMessage(true);
 
     try {
       const response = await fetch('/api/ccv3/send-message', {
@@ -102,7 +103,7 @@ function CCV3ChatContent() {
       // 移除用户消息（因为发送失败）
       setMessages(prev => prev.slice(0, -1));
     } finally {
-      setIsLoading(false);
+      setIsLoadingMessage(false);
     }
   };
 
@@ -133,7 +134,7 @@ function CCV3ChatContent() {
     );
   }
 
-  if (isLoading && !session) {
+  if (isLoadingSession && !session) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="text-center">
@@ -190,16 +191,20 @@ function CCV3ChatContent() {
                 <CCV3ChatMessage
                   key={message.id}
                   message={message}
-                  isLatest={index === messages.length - 1 && isLoading}
+                  isLatest={index === messages.length - 1 && isLoadingMessage}
                 />
               ))}
-              {isLoading && (
+              {isLoadingMessage && (
                 <div className="flex justify-start">
-                  <div className="bg-gray-100 rounded-lg px-4 py-2">
-                    <div className="flex space-x-1">
-                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
-                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
-                      <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
+                  <div className="bg-gray-100 rounded-lg px-4 py-3 max-w-[80%]">
+                    <div className="text-xs text-gray-500 mb-2">Character is typing</div>
+                    <div className="flex items-center gap-2">
+                      <div className="flex space-x-1">
+                        <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
+                        <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0.1s' }}></div>
+                        <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
+                      </div>
+                      <span className="text-sm text-gray-500">AI is thinking...</span>
                     </div>
                   </div>
                 </div>
@@ -219,19 +224,19 @@ function CCV3ChatContent() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyPress={handleKeyPress}
-                placeholder="Type your message..."
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                placeholder={isLoadingMessage ? 'AI is thinking...' : 'Type your message...'}
+                className="w-full px-4 py-3 bg-white border border-gray-300 rounded-lg text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
                 rows={1}
                 style={{
                   minHeight: '48px',
                   maxHeight: '120px',
                 }}
-                disabled={isLoading}
+                disabled={isLoadingMessage}
               />
             </div>
             <button
               onClick={sendMessage}
-              disabled={!input.trim() || isLoading}
+              disabled={!input.trim() || isLoadingMessage}
               className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
             >
               <Send className="h-4 w-4" />
