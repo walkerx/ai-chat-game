@@ -1,85 +1,84 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { ccv3ChatService } from '@/lib/ccv3-chat';
-import { createSessionSchema } from '@/lib/ccv3-schemas';
-import { logger } from '@/lib/logger';
+import { sessionManager } from '@/lib/ccv3/session-manager';
+import { characterService } from '@/lib/ccv3/character-service';
+import { validateCreateSessionRequest } from '@/lib/ccv3/schemas';
+import { SessionCreateResponse } from '@/lib/ccv3/types';
 
 export async function POST(request: NextRequest) {
   try {
-    const data = await request.json();
+    const body = await request.json();
 
-    // 验证请求数据
-    const validatedData = createSessionSchema.parse(data);
-
-    logger.info({
-      msg: 'POST /api/ccv3/create-session',
-      action: 'createSession',
-      characterId: validatedData.characterId,
-      playerName: validatedData.playerName,
-      userId: validatedData.userId,
-    });
-
-    // 创建会话
-    const session = await ccv3ChatService.createSession(validatedData);
-
-    logger.info({
-      msg: 'Session created successfully',
-      action: 'createSession',
-      sessionId: session.id,
-      characterName: session.character.name,
-    });
-
-    return NextResponse.json({
-      success: true,
-      session: {
-        id: session.id,
-        character: {
-          name: session.character.name,
-          personality: session.character.personality,
-          system_prompt: session.character.system_prompt,
-        },
-        status: session.status,
-        messages: session.conversation.messages,
-        metadata: session.metadata,
-      },
-    });
-  } catch (error) {
-    logger.error({
-      msg: 'Failed to create session',
-      action: 'createSession',
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-
-    // 处理验证错误
-    if (error instanceof Error && 'issues' in error) {
+    // Validate request
+    const validation = validateCreateSessionRequest(body);
+    if (!validation.success || !validation.data) {
       return NextResponse.json(
         {
-          error: 'Validation failed',
-          message: 'Invalid request data',
-          details: error,
+          success: false,
+          error: validation.error || 'Invalid request data',
+          code: 'VALIDATION_ERROR',
         },
         { status: 400 }
       );
     }
 
-    // 处理字符未找到错误
-    if (error instanceof Error && error.message.includes('not found')) {
+    // Check if character exists
+    const characterResult = await characterService.loadCharacter(validation.data.characterId);
+    if (!characterResult.success || !characterResult.data) {
       return NextResponse.json(
         {
+          success: false,
           error: 'Character not found',
-          message: error.message,
+          code: 'CHARACTER_NOT_FOUND',
         },
         { status: 404 }
       );
     }
 
+    // Create session
+    const sessionResult = await sessionManager.createSession(validation.data);
+
+    if (!sessionResult.success || !sessionResult.data) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: sessionResult.error?.message || 'Failed to create session',
+          code: sessionResult.error?.code || 'SESSION_CREATION_FAILED',
+        },
+        { status: 500 }
+      );
+    }
+
+    // If character has a first message, add it to the session
+    if (characterResult.data.data.first_mes) {
+      const firstMessageResult = await sessionManager.sendFirstMessage(
+        sessionResult.data.id,
+        characterResult.data.data.first_mes
+      );
+
+      if (firstMessageResult.success && firstMessageResult.data) {
+        // sendFirstMessage already adds the message to the session
+        // Just update the session data to include the new message
+        sessionResult.data = (await sessionManager.getSession(sessionResult.data.id)).data!;
+      }
+    } else {
+      // Get updated session data
+      sessionResult.data = (await sessionManager.getSession(sessionResult.data.id)).data!;
+    }
+
+    const response = {
+      success: true,
+      session: sessionResult.data,
+    };
+
+    return NextResponse.json(response, { status: 201 });
+  } catch (error) {
     return NextResponse.json(
       {
-        error: 'Failed to create session',
+        success: false,
+        error: 'Internal server error',
         message: error instanceof Error ? error.message : 'Unknown error',
       },
       { status: 500 }
     );
   }
 }
-

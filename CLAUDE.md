@@ -212,6 +212,8 @@ Key packages:
 ## Active Technologies
 - TypeScript 5.0+ with strict mode enabled (project standard) + Next.js 14, React 18, OpenAI SDK 4.x, Anthropic SDK 0.20.x, Zod 3.22+ for validation (002-ccv3-character-chat)
 - In-memory Map for MVP (following Constitution V), transitioning to database later (002-ccv3-character-chat)
+- TypeScript 5.0+ with strict mode enabled + Next.js 14, React 18, OpenAI SDK 4.x, Anthropic SDK 0.20.x, Zod 3.22+ (003-ccv3-native)
+- In-memory Map (MVP) → PostgreSQL (future roadmap) (003-ccv3-native)
 
 ## Recent Changes
 - 002-ccv3-character-chat: Added TypeScript 5.0+ with strict mode enabled (project standard) + Next.js 14, React 18, OpenAI SDK 4.x, Anthropic SDK 0.20.x, Zod 3.22+ for validation

@@ -1,37 +1,37 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getCCV3CharacterService } from '@/lib/ccv3-character-service';
-import { logger } from '@/lib/logger';
+import { characterService } from '@/lib/ccv3/character-service';
+import { CharacterListResponse } from '@/lib/ccv3/types';
 
 export async function GET(request: NextRequest) {
   try {
-    logger.info({
-      msg: 'GET /api/ccv3/characters',
-      action: 'listCharacters',
-    });
+    const { searchParams } = new URL(request.url);
+    const userId = searchParams.get('userId') || undefined;
 
-    const characterService = getCCV3CharacterService();
-    const characters = await characterService.listCharacters();
+    const result = await characterService.getCharacterList(userId);
 
-    logger.info({
-      msg: 'Characters listed successfully',
-      action: 'listCharacters',
-      characterCount: characters.length,
-    });
+    if (!result.success || !result.data) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: result.error?.message || 'Failed to fetch characters',
+          code: result.error?.code || 'FETCH_ERROR',
+        },
+        { status: 500 }
+      );
+    }
 
-    return NextResponse.json({
-      characters,
-    });
+    const response = {
+      success: true,
+      characters: result.data.characters,
+      total: result.data.total,
+    };
+
+    return NextResponse.json(response);
   } catch (error) {
-    logger.error({
-      msg: 'Failed to list characters',
-      action: 'listCharacters',
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-
     return NextResponse.json(
       {
-        error: 'Failed to list characters',
+        success: false,
+        error: 'Internal server error',
         message: error instanceof Error ? error.message : 'Unknown error',
       },
       { status: 500 }

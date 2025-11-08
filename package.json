@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.20.0",
+    "@huggingface/jinja": "^0.5.1",
     "@risuai/ccardlib": "^0.4.2",
     "@types/nunjucks": "^3.2.6",
     "ajv": "^8.17.1",

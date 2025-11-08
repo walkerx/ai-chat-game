@@ -31,7 +31,7 @@
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-**Template Architecture (Principle I)**: Does feature use or extend the 4-layer template system (base/genre/world/instance)? If yes, ensure proper precedence and self-contained design. If no, justify why alternative approach is needed.
+**Template Architecture (Principle I)**: Does feature use domain-appropriate template architecture? For choice-based games: use 4-layer template system (base/genre/world/instance). For character chat (CCV3): use native template architecture optimized for conversational AI. If alternative approach is needed, justify why it better serves the domain requirements.
 
 **Type Safety (Principle II)**: Are all AI interactions, API boundaries, and data models using TypeScript with strict mode? Are all AI responses validated with Zod schemas? If any areas lack typing/validation, identify them.
 

@@ -1,59 +1,62 @@
 /**
- * CCV3 (Character Card V3) - Main Entry Point
- *
- * Orchestrates all CCV3 modules into a cohesive public API for loading
- * character cards, rendering templates with CBS functions, and managing
- * lorebooks with full backward compatibility.
+ * CCV3 Native Architecture - Main Exports
+ * Character Card V3 native system for conversational AI
  */
 
-// Core system
-export { CCV3System } from './system'
-export { CCV3SystemFactory, createFactory, createSystem, createDevelopmentSystem, createProductionSystem, createTestingSystem } from './factory'
+// Core services
+export { CCV3CharacterService, characterService } from './character-service';
+export { CCV3SessionManager, sessionManager } from './session-manager';
 
-// Core types
+// Re-export types from schemas (includes both zod schemas and inferred types)
 export type {
-  CCV3System as default
-} from './system'
-
-// Re-export parsers (selective to avoid ambiguity)
-export { CHARXParser } from './parsers/charx'
-export { PNGParser } from './parsers/png'
-export { JSONParser } from './parsers/json'
-
-// Re-export other modules
-export * from './template'
-export * from './types/extensions'
-export * from './validation/compat'
-export * from './migration/ccv2-to-ccv3'
-
-// Re-export types (selective to avoid conflicts with parsers)
-export type {
-  CharacterCardV3,
-  CharacterAsset,
-  Lorebook,
+  // Character types
+  CCV3CharacterCard as CharacterCard,
+  CharacterData,
+  CharacterBook,
   LorebookEntry,
-  LorebookPosition,
-  FileFormat,
-  ParseMetadata,
-  ParseResult,
-  ParseError,
-  ParseWarning,
-  CHARXFile,
-  CBSContext,
+
+  // Session types
+  CCV3Session,
   ChatMessage,
-  TemplateRenderContext,
-  TemplateRenderResult,
-  RenderError
-} from './types/character-card'
+  LorebookContext,
+  SessionMetadata,
+  MessageMetadata,
 
-// Re-export asset management system
-export { CCV3AssetManager } from './assets/manager'
-export type { AssetManager, AssetManagerConfig, AssetManagerStats } from './assets/types'
+  // API types
+  CreateSessionRequest,
+  SendMessageRequest,
+  SendMessageResponse,
+  TemplateConfig,
+  LorebookMatch,
+  LorebookSearchOptions,
+} from './schemas';
+
+// Re-export additional types from types file
 export type {
-  AssetURI,
-  BaseAsset,
-  AssetType,
-  ImageAsset,
-  AudioAsset
-} from './assets/types'
+  // Service response types
+  ServiceResponse,
+  CharacterSummary,
+  CharacterDetail,
+  SessionSummary,
 
+  // Additional API types
+  SessionCreateResponse,
+  SessionListResponse,
+  CharacterListResponse,
+
+  // Error types
+  CCV3Error,
+  CCV3ErrorCode,
+
+  // AI Provider types
+  AIProviderConfig,
+  AIChatMessage,
+
+  // Performance types
+  PerformanceMetrics,
+  SessionStats,
+} from './types';
+
+// Note: Template engine and lorebook engine will be exported once implemented
+// export { CCV3TemplateEngine } from './template-engine';
+// export { CCV3LorebookEngine } from './lorebook-engine';

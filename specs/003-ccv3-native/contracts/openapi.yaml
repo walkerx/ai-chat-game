@@ -1,0 +1,532 @@
+openapi: 3.0.3
+info:
+  title: CCV3 Native API
+  description: RESTful API for CCV3 character chat system
+  version: 1.0.0
+  contact:
+    name: CCV3 API Support
+
+servers:
+  - url: /api/ccv3
+    description: CCV3 API server
+
+paths:
+  /characters:
+    get:
+      summary: List available characters
+      tags: [Characters]
+      parameters:
+        - name: userId
+          in: query
+          description: Filter by user ID
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        '200':
+          description: List of available characters
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  characters:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CharacterSummary'
+                  total:
+                    type: integer
+                    example: 5
+        '500':
+          description: Internal server error
+
+  /characters/{characterId}:
+    get:
+      summary: Get character details
+      tags: [Characters]
+      parameters:
+        - name: characterId
+          in: path
+          required: true
+          description: Character ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Character details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  character:
+                    $ref: '#/components/schemas/CharacterDetail'
+        '404':
+          description: Character not found
+        '500':
+          description: Internal server error
+
+  /create-session:
+    post:
+      summary: Create a new chat session
+      tags: [Sessions]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSessionRequest'
+      responses:
+        '201':
+          description: Session created successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  session:
+                    $ref: '#/components/schemas/CCV3Session'
+        '400':
+          description: Invalid request data
+        '404':
+          description: Character not found
+        '500':
+          description: Internal server error
+
+  /sessions:
+    get:
+      summary: List user sessions
+      tags: [Sessions]
+      parameters:
+        - name: userId
+          in: query
+          required: false
+          description: Filter by user ID
+          schema:
+            type: string
+            maxLength: 100
+        - name: status
+          in: query
+          required: false
+          description: Filter by session status
+          schema:
+            type: string
+            enum: [active, paused, expired]
+      responses:
+        '200':
+          description: List of user sessions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  sessions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SessionSummary'
+                  total:
+                    type: integer
+                    example: 3
+        '500':
+          description: Internal server error
+
+  /session/{sessionId}:
+    get:
+      summary: Get session details
+      tags: [Sessions]
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          description: Session ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Session details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  session:
+                    $ref: '#/components/schemas/CCV3Session'
+        '404':
+          description: Session not found
+        '410':
+          description: Session expired
+        '500':
+          description: Internal server error
+
+  /send-message:
+    post:
+      summary: Send a message and get character response
+      tags: [Messages]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendMessageRequest'
+      responses:
+        '200':
+          description: Message sent and response received
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  response:
+                    $ref: '#/components/schemas/SendMessageResponse'
+        '400':
+          description: Invalid request or session not active
+        '404':
+          description: Session not found
+        '410':
+          description: Session expired
+        '500':
+          description: Internal server error
+
+  /session/{sessionId}:
+    delete:
+      summary: Delete a session
+      tags: [Sessions]
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          description: Session ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Session deleted successfully
+        '404':
+          description: Session not found
+        '500':
+          description: Internal server error
+
+components:
+  schemas:
+    CharacterSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "example-character"
+        name:
+          type: string
+          example: "Elder Sage"
+        description:
+          type: string
+          example: "A wise keeper of ancient lore"
+        tags:
+          type: array
+          items:
+            type: string
+          example: ["fantasy", "sage", "lore"]
+        filePath:
+          type: string
+          example: "/cards/example-character.json"
+
+    CharacterDetail:
+      type: object
+      properties:
+        spec:
+          type: string
+          example: "chara_card_v3"
+        spec_version:
+          type: string
+          example: "3.0"
+        data:
+          type: object
+          properties:
+            name:
+              type: string
+              example: "Elder Sage"
+            description:
+              type: string
+              example: "A wise keeper of ancient lore"
+            tags:
+              type: array
+              items:
+                type: string
+            system_prompt:
+              type: string
+              example: "You are a wise elder who knows ancient lore."
+            personality:
+              type: string
+              example: "Wise, patient, knowledgeable"
+            scenario:
+              type: string
+              example: "In a grand library filled with ancient tomes"
+            first_mes:
+              type: string
+              example: "Greetings, young one. What knowledge do you seek?"
+            character_book:
+              $ref: '#/components/schemas/CharacterBook'
+
+    CharacterBook:
+      type: object
+      properties:
+        name:
+          type: string
+          example: "World Lore"
+        description:
+          type: string
+          example: "Ancient knowledge of the realm"
+        scan_depth:
+          type: integer
+          example: 3
+        token_budget:
+          type: integer
+          example: 2000
+        recursive_scanning:
+          type: boolean
+          example: true
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/LorebookEntry'
+
+    LorebookEntry:
+      type: object
+      properties:
+        keys:
+          type: array
+          items:
+            type: string
+          example: ["dragon", "dragons"]
+        content:
+          type: string
+          example: "Dragons are ancient, intelligent reptiles with immense magical power..."
+        enabled:
+          type: boolean
+          example: true
+        insertion_order:
+          type: integer
+          example: 1
+        use_regex:
+          type: boolean
+          example: false
+        constant:
+          type: boolean
+          example: true
+
+    CreateSessionRequest:
+      type: object
+      required:
+        - characterId
+        - playerName
+      properties:
+        characterId:
+          type: string
+          example: "example-character"
+        playerName:
+          type: string
+          maxLength: 50
+          example: "PlayerOne"
+        userId:
+          type: string
+          maxLength: 100
+          optional: true
+          default: "anonymous"
+          example: "user123"
+
+    CCV3Session:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "sess_20231108_abc123"
+        userId:
+          type: string
+          example: "user123"
+        characterId:
+          type: string
+          example: "example-character"
+        status:
+          type: string
+          enum: [active, paused, expired]
+          example: "active"
+        createdAt:
+          type: string
+          format: date-time
+          example: "2023-11-08T10:30:00.000Z"
+        lastActiveAt:
+          type: string
+          format: date-time
+          example: "2023-11-08T10:35:00.000Z"
+        character:
+          type: object
+          properties:
+            name:
+              type: string
+              example: "Elder Sage"
+            personality:
+              type: string
+              example: "Wise, patient, knowledgeable"
+            system_prompt:
+              type: string
+              example: "You are a wise elder who knows ancient lore."
+            scenario:
+              type: string
+              example: "In a grand library filled with ancient tomes"
+            lorebook:
+              type: array
+              items:
+                $ref: '#/components/schemas/LorebookEntry'
+        conversation:
+          type: object
+          properties:
+            messages:
+              type: array
+              items:
+                $ref: '#/components/schemas/ChatMessage'
+            context:
+              type: object
+              properties:
+                compressedHistory:
+                  type: string
+                activeLorebookKeys:
+                  type: array
+                  items:
+                    type: string
+                lorebookInjectionCount:
+                  type: integer
+        metadata:
+          type: object
+          properties:
+            totalMessages:
+              type: integer
+              example: 10
+            tokenUsage:
+              type: integer
+              example: 5000
+            firstGreetingSent:
+              type: boolean
+              example: true
+
+    SessionSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "sess_20231108_abc123"
+        characterName:
+          type: string
+          example: "Elder Sage"
+        status:
+          type: string
+          enum: [active, paused, expired]
+          example: "active"
+        lastMessage:
+          type: string
+          example: "Tell me about dragons."
+        lastActiveAt:
+          type: string
+          format: date-time
+          example: "2023-11-08T10:35:00.000Z"
+        totalMessages:
+          type: integer
+          example: 10
+
+    ChatMessage:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "msg_20231108_001"
+        role:
+          type: string
+          enum: [user, assistant, system]
+          example: "user"
+        content:
+          type: string
+          example: "Hello! Can you tell me about dragons?"
+        timestamp:
+          type: string
+          format: date-time
+          example: "2023-11-08T10:32:00.000Z"
+        metadata:
+          type: object
+          properties:
+            lorebookReferences:
+              type: array
+              items:
+                type: string
+              example: ["Dragons are ancient..."]
+            tokenCount:
+              type: integer
+              example: 150
+            isSummary:
+              type: boolean
+              example: false
+
+    SendMessageRequest:
+      type: object
+      required:
+        - sessionId
+        - message
+      properties:
+        sessionId:
+          type: string
+          example: "sess_20231108_abc123"
+        message:
+          type: string
+          maxLength: 4000
+          example: "Hello! Can you tell me about dragons?"
+
+    SendMessageResponse:
+      type: object
+      properties:
+        message:
+          $ref: '#/components/schemas/ChatMessage'
+        status:
+          type: string
+          enum: [active, completed, failed]
+          example: "active"
+        metadata:
+          type: object
+          properties:
+            lorebookActivated:
+              type: array
+              items:
+                type: string
+              example: ["Dragons are ancient..."]
+            tokensUsed:
+              type: integer
+              example: 200
+
+  responses:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          example: "Session not found"
+        message:
+          type: string
+          example: "The requested session does not exist or has expired"
+        code:
+          type: string
+          example: "SESSION_NOT_FOUND"
