@@ -35,7 +35,7 @@
 
 **Type Safety (Principle II)**: Are all AI interactions, API boundaries, and data models using TypeScript with strict mode? Are all AI responses validated with Zod schemas? If any areas lack typing/validation, identify them.
 
-**Modular Design (Principle III)**: Does the design follow single responsibility with clear module boundaries? Are modules interacting only through public interfaces? Identify the key modules and their responsibilities.
+**DDD Module Design (Principle III)**: Does the design follow DDD-inspired modular architecture? For character-related features: use character module (with ccv3 submodule for Character Card V3). For conversation features: use conversation module. Are modules interacting only through public interfaces? Identify bounded contexts and module hierarchy. CCV3 components (lorebook, assets, template engine) must be nested under character/ccv3/.
 
 **Validation Coverage (Principle IV)**: Are all external inputs (user input, AI responses, API calls) validated? Are API endpoints validating request/response payloads? Are template schemas validating before state updates?
 
