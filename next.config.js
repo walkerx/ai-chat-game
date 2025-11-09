@@ -133,6 +133,7 @@ function configureClientBundle(config) {
 const nextConfig = {
   // Enable React's strict mode for catching common mistakes
   // Catches issues like using state incorrectly and warns about deprecated APIs
+  // Note: In dev mode, StrictMode doubles API calls intentionally (this is normal)
   reactStrictMode: true,
 
   // Enable SWC minification for smaller bundle sizes

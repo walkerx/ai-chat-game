@@ -1,6 +1,5 @@
 import { AIProvider } from './base';
 import { OpenAIProvider } from './openai';
-import { AnthropicProvider } from './anthropic';
 
 /**
  * AI提供商工厂
@@ -28,11 +27,9 @@ export class AIProviderFactory {
   static listProviders(): { id: string; name: string }[] {
     return [
       { id: 'openai', name: 'OpenAI GPT-4' },
-      { id: 'anthropic', name: 'Anthropic Claude' },
     ];
   }
 }
 
 // 注册默认提供商
 AIProviderFactory.register('openai', () => new OpenAIProvider());
-AIProviderFactory.register('anthropic', () => new AnthropicProvider());

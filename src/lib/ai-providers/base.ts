@@ -1,4 +1,4 @@
-import { LOGGING } from '../constants';
+// Constants moved inline for simplification
 
 export interface ChatRequest {
   messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
@@ -48,7 +48,7 @@ export abstract class BaseAIProvider implements AIProvider {
   protected async withRetry<T>(
     operation: () => Promise<T>,
     maxRetries: number = 3,
-    delay: number = LOGGING.DEFAULT_DELAY
+    delay: number = 1000
   ): Promise<T> {
     let lastError: Error = new Error('Unknown error');
 

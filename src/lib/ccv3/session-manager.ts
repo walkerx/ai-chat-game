@@ -6,10 +6,9 @@
 import { CCV3Session, ChatMessage, LorebookContext, SessionMetadata, ServiceResponse, CreateSessionRequest, CCV3Error, CCV3ErrorCode, LorebookEntry } from './types';
 import { ccv3SessionSchema, CreateSessionRequest as ValidatedCreateSessionRequest } from './schemas';
 import { templateEngine } from './template-engine';
-import { lorebookEngine } from './lorebook-engine';
-import pino from 'pino';
+import { createLorebookUpdater } from './lorebook';
 
-const logger = pino({ name: 'ccv3-session-manager' });
+// Simplified - no logger needed for core functionality
 
 /**
  * Session Manager for CCV3 native session handling
@@ -315,7 +314,7 @@ export class CCV3SessionManager {
 
     const memoryFreed = expiredSessions.length * 1024 + totalMessageCount * 0.5; // Rough estimate
 
-    logger.info(
+    console.info(
       { cleanedCount: expiredSessions.length, memoryFreed: memoryFreed.toFixed(2) },
       'Cleaned up expired sessions'
     );
@@ -376,7 +375,7 @@ export class CCV3SessionManager {
 
       cleanedCount = sessionsToDelete.length;
 
-      logger.info(
+      console.info(
         {
           threshold: maxExpiredAge,
           memoryUsage: memoryUsage.toFixed(2),
@@ -399,13 +398,13 @@ export class CCV3SessionManager {
    * Auto-expiry monitoring and cleanup (T041)
    */
   startAutoExpiryMonitor(intervalMinutes: number = 60): NodeJS.Timeout {
-    logger.info({ intervalMinutes }, 'Starting auto-expiry monitor');
+    console.info({ intervalMinutes }, 'Starting auto-expiry monitor');
 
     return setInterval(() => {
       const result = this.cleanupExpiredSessions();
 
       if (result.cleanedCount > 0) {
-        logger.info(
+        console.info(
           { cleanedCount: result.cleanedCount },
           'Auto-expiry cleanup completed'
         );
@@ -414,7 +413,7 @@ export class CCV3SessionManager {
       // Also manage memory
       const memoryResult = this.manageMemory();
       if (memoryResult.cleanedCount > 0) {
-        logger.info(
+        console.info(
           { cleanedCount: memoryResult.cleanedCount },
           'Auto memory cleanup completed'
         );
@@ -673,13 +672,13 @@ export class CCV3SessionManager {
    * Integrates with template engine and tracks lorebook activations (T022)
    */
   async sendMessage(sessionId: string, userMessage: string): Promise<ServiceResponse<ChatMessage>> {
-    logger.debug({ sessionId, messageLength: userMessage.length }, 'Processing message');
+    console.debug({ sessionId, messageLength: userMessage.length }, 'Processing message');
 
     // Use template engine to process the message (includes lorebook integration)
     const responseResult = await templateEngine.processMessage(sessionId, userMessage);
 
     if (!responseResult.success || !responseResult.data) {
-      logger.error({ sessionId, error: responseResult.error }, 'Failed to process message');
+      console.error({ sessionId, error: responseResult.error }, 'Failed to process message');
       return {
         success: false,
         error: responseResult.error || {
@@ -691,71 +690,93 @@ export class CCV3SessionManager {
 
     const assistantMessage = responseResult.data;
 
-    // Update session with lorebook activation tracking (T022)
+    // Get session to add messages
     const sessionResult = await this.getSession(sessionId);
-    if (sessionResult.success && sessionResult.data) {
-      const session = sessionResult.data;
-
-      // Track that a message was sent
-      session.metadata.totalMessages += 1;
-      session.metadata.tokenUsage += assistantMessage.metadata?.tokenCount || 0;
-
-      // Update lorebook metadata in session context
-      if (assistantMessage.metadata?.lorebookReferences) {
-        session.metadata.lorebookInjectionCount = (session.metadata.lorebookInjectionCount || 0) + 1;
-        session.metadata.lastLorebookMatch = assistantMessage.metadata.lorebookReferences[0] || 'unknown';
-      }
-
-      // Update lorebook context in session
-      if (session.lorebookContext) {
-        session.lorebookContext.activationCount += 1;
-        session.lorebookContext.lastActivatedAt = new Date();
-
-        // Update active entries if available
-        if (assistantMessage.metadata?.lorebookReferences) {
-          const matchedEntries = session.lorebookContext.activeEntries || [];
-          for (const ref of assistantMessage.metadata.lorebookReferences) {
-            const existingIndex = matchedEntries.findIndex(
-              entry => entry.entry.content.includes(ref.substring(0, 50))
-            );
-
-            if (existingIndex >= 0) {
-              matchedEntries[existingIndex].activationCount += 1;
-              matchedEntries[existingIndex].lastActivated = new Date();
-            } else {
-              // This shouldn't happen with the current implementation,
-              // but we track it anyway for completeness
-              matchedEntries.push({
-                entry: {
-                  content: ref,
-                  keys: [],
-                  enabled: true,
-                  insertion_order: 0,
-                  use_regex: false,
-                  constant: false
-                },
-                activationCount: 1,
-                lastActivated: new Date()
-              });
-            }
-          }
-
-          // Keep only the most recent 10 activations
-          session.lorebookContext.activeEntries = matchedEntries
-            .sort((a, b) => b.lastActivated.getTime() - a.lastActivated.getTime())
-            .slice(0, 10);
+    if (!sessionResult.success || !sessionResult.data) {
+      return {
+        success: false,
+        error: {
+          code: 'SESSION_NOT_FOUND',
+          message: `Session ${sessionId} not found`
         }
-      }
-
-      await this.updateSession(session);
-
-      logger.info({
-        sessionId,
-        messageId: assistantMessage.id,
-        totalMessages: session.metadata.totalMessages,
-        lorebookActivations: session.metadata.lorebookInjectionCount
-      }, 'Message processed successfully');
+      };
     }
+
+    const session = sessionResult.data;
+
+    // Add user message to session
+    const userMessageObj: ChatMessage = {
+      id: `user_${Date.now()}`,
+      role: 'user',
+      content: userMessage,
+      timestamp: new Date()
+    };
+    session.messages.push(userMessageObj);
+
+    // Add assistant message to session
+    session.messages.push(assistantMessage);
+    session.lastActiveAt = new Date();
+
+    // Track that messages were sent
+    session.metadata.totalMessages += 2;
+    session.metadata.tokenUsage += assistantMessage.metadata?.tokenCount || 0;
+
+    // Update lorebook metadata in session context
+    if (assistantMessage.metadata?.lorebookReferences) {
+      session.metadata.lorebookInjectionCount = (session.metadata.lorebookInjectionCount || 0) + 1;
+      session.metadata.lastLorebookMatch = assistantMessage.metadata.lorebookReferences[0] || 'unknown';
+    }
+
+    // Update lorebook context in session
+    if (session.lorebookContext) {
+      session.lorebookContext.activationCount += 1;
+      session.lorebookContext.lastActivatedAt = new Date();
+
+      // Update active entries if available
+      if (assistantMessage.metadata?.lorebookReferences) {
+        const matchedEntries = session.lorebookContext.activeEntries || [];
+        for (const ref of assistantMessage.metadata.lorebookReferences) {
+          const existingIndex = matchedEntries.findIndex(
+            entry => entry.entry.content.includes(ref.substring(0, 50))
+          );
+
+          if (existingIndex >= 0) {
+            matchedEntries[existingIndex].activationCount += 1;
+            matchedEntries[existingIndex].lastActivated = new Date();
+          } else {
+            // This shouldn't happen with the current implementation,
+            // but we track it anyway for completeness
+            matchedEntries.push({
+              entry: {
+                content: ref,
+                keys: [],
+                enabled: true,
+                insertion_order: 0,
+                use_regex: false,
+                constant: false
+              },
+              activationCount: 1,
+              lastActivated: new Date()
+            });
+          }
+        }
+
+        // Keep only the most recent 10 activations
+        session.lorebookContext.activeEntries = matchedEntries
+          .sort((a, b) => b.lastActivated.getTime() - a.lastActivated.getTime())
+          .slice(0, 10);
+      }
+    }
+
+    // Save session
+    await this.updateSession(session);
+
+    console.info({
+      sessionId,
+      messageId: assistantMessage.id,
+      totalMessages: session.metadata.totalMessages,
+      lorebookActivations: session.metadata.lorebookInjectionCount
+    }, 'Message processed successfully');
 
     return { success: true, data: assistantMessage };
   }
@@ -783,7 +804,7 @@ export class CCV3SessionManager {
 
       // In MVP, session is already in memory
       // In future, this would save to database
-      logger.debug({ sessionId }, 'Session saved to storage');
+      console.debug({ sessionId }, 'Session saved to storage');
 
       return { success: true };
     } catch (error) {
@@ -809,7 +830,7 @@ export class CCV3SessionManager {
       const result = await this.getSession(sessionId);
 
       if (result.success && result.data) {
-        logger.debug({ sessionId }, 'Session loaded from storage');
+        console.debug({ sessionId }, 'Session loaded from storage');
       }
 
       return result;
@@ -863,7 +884,7 @@ export class CCV3SessionManager {
       // Save updated session
       await this.saveSession(sessionId);
 
-      logger.debug({
+      console.debug({
         sessionId,
         messageId: message.id,
         role: message.role,
@@ -922,7 +943,7 @@ export class CCV3SessionManager {
         }));
       }
 
-      logger.debug({
+      console.debug({
         sessionId,
         totalMessages: session.messages.length,
         returnedMessages: messages.length
@@ -959,7 +980,7 @@ export class CCV3SessionManager {
     session.metadata.tokenUsage = (session.metadata.tokenUsage || 0) + tokenCount;
     session.lastActiveAt = new Date();
 
-    logger.debug({ sessionId, tokenCount, totalUsage: session.metadata.tokenUsage }, 'Tracked token usage');
+    console.debug({ sessionId, tokenCount, totalUsage: session.metadata.tokenUsage }, 'Tracked token usage');
 
     return Promise.resolve({ success: true });
   }
@@ -983,7 +1004,7 @@ export class CCV3SessionManager {
     session.metadata.lastLorebookMatch = activations[0] || 'unknown';
     session.lastActiveAt = new Date();
 
-    logger.debug({
+    console.debug({
       sessionId,
       activationCount: activations.length,
       totalActivations: session.metadata.lorebookInjectionCount
@@ -1010,7 +1031,7 @@ export class CCV3SessionManager {
     session.metadata = { ...session.metadata, ...stats };
     session.lastActiveAt = new Date();
 
-    logger.debug({ sessionId, updatedStats: stats }, 'Updated session statistics');
+    console.debug({ sessionId, updatedStats: stats }, 'Updated session statistics');
 
     return Promise.resolve({ success: true });
   }
@@ -1035,7 +1056,7 @@ export class CCV3SessionManager {
 
       // Check if session needs recovery
       if (session.status !== 'active') {
-        logger.info({ sessionId, currentStatus: session.status }, 'Attempting session recovery');
+        console.info({ sessionId, currentStatus: session.status }, 'Attempting session recovery');
 
         // Reset status to active
         session.status = 'active';
@@ -1057,12 +1078,12 @@ export class CCV3SessionManager {
         // Save recovered session
         await this.saveSession(sessionId);
 
-        logger.info({ sessionId }, 'Session recovered successfully');
+        console.info({ sessionId }, 'Session recovered successfully');
 
         return { success: true, data: session };
       }
 
-      logger.debug({ sessionId }, 'Session does not need recovery');
+      console.debug({ sessionId }, 'Session does not need recovery');
 
       return { success: true, data: session };
     } catch (error) {
@@ -1128,7 +1149,7 @@ export class CCV3SessionManager {
         session.lorebookContext = this.createInitialLorebookContext();
       }
 
-      logger.debug({ sessionId: session.id, messageCount: session.messages.length }, 'Session validation passed');
+      console.debug({ sessionId: session.id, messageCount: session.messages.length }, 'Session validation passed');
 
       return { success: true };
     } catch (error) {
@@ -1164,7 +1185,7 @@ export class CCV3SessionManager {
       session.status = 'expired';
       session.lastActiveAt = new Date();
 
-      logger.info({ sessionId, lastActive: session.lastActiveAt }, 'Session expired');
+      console.info({ sessionId, lastActive: session.lastActiveAt }, 'Session expired');
 
       // Optionally delete expired session
       // await this.deleteSession(sessionId);
@@ -1192,7 +1213,7 @@ export class CCV3SessionManager {
 
         this.recordResponseTime(responseTime);
 
-        logger.debug(
+        console.debug(
           { operation: operationName, responseTime: responseTime.toFixed(2) },
           'Operation completed'
         );
@@ -1204,7 +1225,7 @@ export class CCV3SessionManager {
 
         this.recordResponseTime(responseTime);
 
-        logger.error(
+        console.error(
           { operation: operationName, responseTime: responseTime.toFixed(2), error },
           'Operation failed'
         );
@@ -1253,7 +1274,7 @@ export class CCV3SessionManager {
       uptime
     };
 
-    logger.info(metrics, 'Performance metrics snapshot');
+    console.info(metrics, 'Performance metrics snapshot');
 
     return metrics;
   }
@@ -1282,19 +1303,19 @@ export class CCV3SessionManager {
       }
     };
 
-    logger.info(stats, '=== CCV3 Session Manager Performance Report ===');
+    console.info(stats, '=== CCV3 Session Manager Performance Report ===');
 
     // Log warnings for performance issues
     if (metrics.averageResponseTime > 3000) {
-      logger.warn({ averageResponseTime: metrics.averageResponseTime }, 'Average response time is high (>3s)');
+      console.warn({ averageResponseTime: metrics.averageResponseTime }, 'Average response time is high (>3s)');
     }
 
     if (metrics.requestsPerMinute > 100) {
-      logger.warn({ requestsPerMinute: metrics.requestsPerMinute }, 'High request rate detected (>100/min)');
+      console.warn({ requestsPerMinute: metrics.requestsPerMinute }, 'High request rate detected (>100/min)');
     }
 
     if (metrics.activeSessions > 50) {
-      logger.warn({ activeSessions: metrics.activeSessions }, 'High number of active sessions (>50)');
+      console.warn({ activeSessions: metrics.activeSessions }, 'High number of active sessions (>50)');
     }
   }
 
@@ -1324,7 +1345,7 @@ export class CCV3SessionManager {
     };
     this.requestTimestamps = [];
 
-    logger.info('Performance metrics reset');
+    console.info('Performance metrics reset');
   }
 
   // =============================================================================
@@ -1397,11 +1418,11 @@ export function getSessionManager(): CCV3SessionManager {
   if (!globalThis[GLOBAL_SESSION_MANAGER_KEY]) {
     // @ts-ignore - globalThis type extension
     globalThis[GLOBAL_SESSION_MANAGER_KEY] = new CCV3SessionManager();
-    logger.info('Created new CCV3SessionManager instance and stored in globalThis');
+    console.info('Created new CCV3SessionManager instance and stored in globalThis');
   }
   // @ts-ignore - globalThis type extension
   const instance = globalThis[GLOBAL_SESSION_MANAGER_KEY] as CCV3SessionManager;
-  logger.debug({
+  console.debug({
     sessionCount: instance.getSessionStats().totalSessions
   }, 'Retrieved CCV3SessionManager instance');
   return instance;

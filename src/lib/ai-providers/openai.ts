@@ -1,6 +1,5 @@
 import OpenAI from 'openai';
 import { BaseAIProvider, ChatRequest, ChatResponse, StreamChunk } from './base';
-import { AI } from '../constants';
 
 export class OpenAIProvider extends BaseAIProvider {
   id = 'openai';
@@ -34,7 +33,7 @@ export class OpenAIProvider extends BaseAIProvider {
         model: request.model || 'deepseek-v3-1-250821',
         messages: request.messages,
         temperature: request.temperature ?? 0.7,
-        max_tokens: request.maxTokens ?? AI.ALTERNATIVE_MAX_TOKENS,
+        max_tokens: request.maxTokens ?? 4000,
         top_p: request.topP ?? 1,
       });
 
