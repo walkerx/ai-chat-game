@@ -13,8 +13,8 @@ import { z } from 'zod';
  * Schema for individual lorebook entry
  */
 export const lorebookEntrySchema = z.object({
-  keys: z.array(z.string()).min(1, 'Keys must contain at least one entry'),
-  content: z.string().min(1, 'Content cannot be empty'),
+  keys: z.array(z.string()),
+  content: z.string(),
   extensions: z.record(z.any()).optional(),
   enabled: z.boolean().default(true),
   insertion_order: z.number().int().min(0, 'Insertion order must be non-negative'),
@@ -71,7 +71,7 @@ export const characterDataSchema = z.object({
   tags: z.array(z.string()).default([]),
   creator: z.string().optional(),
   character_version: z.string().optional(),
-  system_prompt: z.string().min(1, 'System prompt is required').max(2000, 'System prompt must be 2000 characters or less'),
+  system_prompt: z.string().max(2000, 'System prompt must be 2000 characters or less'),
   personality: z.string().max(1000).optional(),
   scenario: z.string().max(1000).optional(),
   first_mes: z.string().max(2000).optional(),
