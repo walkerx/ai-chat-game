@@ -20,6 +20,7 @@ export interface CCV3CharacterCard {
 
 export interface CharacterData {
   name: string;
+  nickname?: string;
   description?: string;
   tags: string[];
   creator?: string;
@@ -28,8 +29,13 @@ export interface CharacterData {
   personality?: string;
   scenario?: string;
   first_mes?: string;
+  creator_notes?: string;
+  post_history_instructions?: string;
   alternate_greetings?: string[];
   character_book?: CharacterBook;
+  extensions?: Record<string, any>;
+  // Index signature for dynamic property access
+  [key: string]: any;
 }
 
 // =============================================================================
