@@ -6,6 +6,7 @@ export interface ChatRequest {
   temperature?: number;
   maxTokens?: number;
   topP?: number;
+  sessionId?: string; // 用于日志记录
 }
 
 export interface ChatResponse {

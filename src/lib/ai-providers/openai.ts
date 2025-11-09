@@ -1,5 +1,6 @@
 import OpenAI from 'openai';
 import { BaseAIProvider, ChatRequest, ChatResponse, StreamChunk } from './base';
+import { promptLogger, PromptLogEntry } from '@/lib/logger/prompt-logger';
 
 export class OpenAIProvider extends BaseAIProvider {
   id = 'openai';
@@ -29,6 +30,10 @@ export class OpenAIProvider extends BaseAIProvider {
 
   async chat(request: ChatRequest): Promise<ChatResponse> {
     return this.withRetry(async () => {
+      // 生成唯一的消息ID和时间戳用于追踪
+      const messageId = `msg_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      const sessionId = request.sessionId || 'unknown';
+
       const response = await this.client.chat.completions.create({
         model: request.model || 'deepseek-v3-1-250821',
         messages: request.messages,
@@ -41,6 +46,22 @@ export class OpenAIProvider extends BaseAIProvider {
       if (!choice) {
         throw new Error('No response from OpenAI');
       }
+
+      // 记录原始的request和response
+      const logEntry: PromptLogEntry = {
+        timestamp: new Date().toISOString(),
+        sessionId,
+        messageId,
+        provider: 'openai',
+        model: request.model || 'deepseek-v3-1-250821',
+        request: request,
+        response: response
+      };
+
+      // 异步记录日志，不阻塞响应
+      promptLogger.logPrompt(logEntry).catch(err => {
+        console.error('Failed to log prompt:', err);
+      });
 
       return {
         content: choice.message.content || '',

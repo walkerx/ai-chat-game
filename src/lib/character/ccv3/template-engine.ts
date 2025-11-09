@@ -10,6 +10,7 @@ import { ChatMessage } from '@/lib/conversation/types';
 import { characterService } from '@/lib/character/service';
 import { conversationManager } from '@/lib/conversation';
 import { AIProviderFactory } from '@/lib/ai-providers/factory';
+import { promptLogger } from '@/lib/logger/prompt-logger';
 
 export interface TemplateConfig {
   name: string;
@@ -289,7 +290,8 @@ export class CCV3TemplateEngine {
         ],
         model: 'deepseek-v3-1-250821',
         temperature: 0.7,
-        maxTokens: 2000
+        maxTokens: 2000,
+        sessionId: sessionId
       });
 
       // 6. Create response message
