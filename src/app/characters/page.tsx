@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { CharacterSummary } from '@/lib/ccv3';
+import { CharacterSummary } from '@/lib/character/types';
 
 export default function CharactersPage() {
   const [characters, setCharacters] = useState<CharacterSummary[]>([]);

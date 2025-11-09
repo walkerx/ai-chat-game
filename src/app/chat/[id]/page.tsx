@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ChatMessage } from '@/lib/ccv3';
+import { ChatMessage } from '@/lib/conversation/types';
 
 export default function ChatPage() {
   const params = useParams();
