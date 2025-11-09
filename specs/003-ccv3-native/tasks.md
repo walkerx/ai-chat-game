@@ -58,15 +58,15 @@
 
 ### Implementation for User Story 1
 
-- [ ] T009 [P] [US1] Implement character card validation logic in src/lib/ccv3/character-service.ts (validateCCV3Card function)
-- [ ] T010 [P] [US1] Create session initialization logic in src/lib/ccv3/session-manager.ts (createSession, initializeContext)
-- [ ] T011 [P] [US1] Create first message handling in src/lib/ccv3/session-manager.ts (sendFirstMessage, handleFirstMes)
-- [ ] T012 [US1] Implement basic character response generation in src/lib/ccv3/template-engine.ts (composeBasicPrompt, generateResponse)
-- [ ] T013 [US1] Create character listing API route in src/app/api/ccv3/characters/route.ts (GET /api/ccv3/characters)
-- [ ] T014 [US1] Create character details API route in src/app/api/ccv3/characters/[characterId]/route.ts (GET /api/ccv3/characters/{characterId})
-- [ ] T015 [US1] Create session creation API route in src/app/api/ccv3/create-session/route.ts (POST /api/ccv3/create-session)
-- [ ] T016 [US1] Create basic chat UI page in src/app/ccv3-chat/page.tsx
-- [ ] T017 [US1] Create character card example file in /cards/elder-sage.json (from quickstart.md)
+- [x] T009 [P] [US1] Implement character card validation logic in src/lib/ccv3/character-service.ts (validateCCV3Card function)
+- [x] T010 [P] [US1] Create session initialization logic in src/lib/ccv3/session-manager.ts (createSession, initializeContext)
+- [x] T011 [P] [US1] Create first message handling in src/lib/ccv3/session-manager.ts (sendFirstMessage, handleFirstMes)
+- [x] T012 [US1] Implement basic character response generation in src/lib/ccv3/template-engine.ts (composeBasicPrompt, generateResponse)
+- [x] T013 [US1] Create character listing API route in src/app/api/ccv3/characters/route.ts (GET /api/ccv3/characters)
+- [x] T014 [US1] Create character details API route in src/app/api/ccv3/characters/[characterId]/route.ts (GET /api/ccv3/characters/{characterId})
+- [x] T015 [US1] Create session creation API route in src/app/api/ccv3/create-session/route.ts (POST /api/ccv3/create-session)
+- [x] T016 [US1] Create basic chat UI page in src/app/ccv3-chat/page.tsx
+- [x] T017 [US1] Create character card example file in /cards/elder-sage.json (from quickstart.md)
 
 **Checkpoint**: User Story 1 complete - users can load CCV3 cards and have basic conversations with first_mes greeting
 

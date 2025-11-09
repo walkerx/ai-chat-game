@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getGameEngine } from '@/lib/game-engine';
-import { logger } from '@/lib/logger';
+import { sessionManager } from '@/lib/ccv3/session-manager';
+import { characterService } from '@/lib/ccv3/character-service';
 
 interface RouteParams {
   params: {
@@ -8,6 +8,10 @@ interface RouteParams {
   };
 }
 
+/**
+ * GET /api/ccv3/session/[id]
+ * Get session details (T032)
+ */
 export async function GET(
   request: NextRequest,
   { params }: RouteParams
@@ -15,118 +19,102 @@ export async function GET(
   try {
     const sessionId = params.id;
 
-    logger.info({
-      msg: 'GET /api/ccv3/session/[id]',
-      action: 'getSession',
-      sessionId,
-    });
+    // Get session from session manager
+    const result = await sessionManager.getSession(sessionId);
 
-    const gameEngine = getGameEngine();
-    const session = gameEngine.getSession(sessionId);
-
-    if (!session) {
-      logger.warn({
-        msg: 'Session not found',
-        action: 'getSession',
-        sessionId,
-      });
-
+    if (!result.success || !result.data) {
       return NextResponse.json(
         {
           error: 'Session not found',
-          message: `No session found with ID: ${sessionId}`,
+          message: result.error?.message || `No session found with ID: ${sessionId}`,
         },
         { status: 404 }
       );
     }
 
-    // 检查是否是CCV3会话
-    if (!session.ccv3Data) {
-      logger.warn({
-        msg: 'Session is not a CCV3 session',
-        action: 'getSession',
-        sessionId,
-      });
+    const session = result.data;
 
-      return NextResponse.json(
-        {
-          error: 'Not a CCV3 session',
-          message: 'The specified session is not a CCV3 character chat session',
-        },
-        { status: 400 }
-      );
-    }
-
-    // 检查会话是否已过期（30天不活跃）
-    const EXPIRY_DAYS = 30;
-    const now = new Date();
-    const lastActive = new Date(session.metadata.lastActiveAt);
-    const daysSinceLastActive = (now.getTime() - lastActive.getTime()) / (1000 * 60 * 60 * 24);
-
-    if (daysSinceLastActive > EXPIRY_DAYS) {
-      logger.warn({
-        msg: 'Session has expired',
-        action: 'getSession',
-        sessionId,
-        daysSinceLastActive,
-        lastActiveAt: session.metadata.lastActiveAt,
-      });
-
-      return NextResponse.json(
-        {
-          error: 'Session expired',
-          message: 'This session has expired due to inactivity',
-          lastActiveAt: session.metadata.lastActiveAt,
-          expiredAt: lastActive.getTime() + (EXPIRY_DAYS * 24 * 60 * 60 * 1000),
-        },
-        { status: 410 }
-      );
-    }
-
-    logger.info({
-      msg: 'Session retrieved successfully',
-      action: 'getSession',
-      sessionId,
-      messageCount: session.history.length,
-    });
+    // Get character details
+    const characterResult = await characterService.loadCharacter(session.characterId);
+    const character = characterResult.success ? characterResult.data : null;
 
     return NextResponse.json({
       id: session.id,
       userId: session.userId,
-      characterId: session.ccv3Data.card.data.name, // 使用角色名作为ID
+      characterId: session.characterId,
       status: session.status,
-      character: {
-        name: session.ccv3Data.card.data.name,
-        personality: session.ccv3Data.card.data.personality,
-        system_prompt: session.ccv3Data.card.data.system_prompt,
-        scenario: session.ccv3Data.card.data.scenario,
+      character: character ? {
+        name: character.data.name,
+        personality: character.data.personality,
+        system_prompt: character.data.system_prompt,
+        scenario: character.data.scenario,
+        description: character.data.description,
+        tags: character.data.tags,
+      } : null,
+      conversation: {
+        messages: session.messages.map(msg => ({
+          id: msg.id,
+          role: msg.role,
+          content: msg.content,
+          timestamp: msg.timestamp,
+          metadata: msg.metadata,
+        })),
       },
-      messages: session.history.map(msg => ({
-        id: msg.id,
-        role: msg.role,
-        content: msg.content,
-        timestamp: msg.timestamp,
-        metadata: msg.metadata,
-      })),
+      lorebookContext: session.lorebookContext ? {
+        availableEntries: session.lorebookContext.availableEntries?.length || 0,
+        activeEntries: session.lorebookContext.activeEntries?.length || 0,
+        activationCount: session.lorebookContext.activationCount || 0,
+      } : null,
       metadata: {
-        totalMessages: session.history.length,
-        tokenUsage: session.metadata.tokensUsed,
-        createdAt: session.metadata.createdAt,
-        lastActiveAt: session.metadata.lastActiveAt,
+        totalMessages: session.metadata.totalMessages || 0,
+        tokenUsage: session.metadata.tokenUsage || 0,
+        lorebookInjectionCount: session.metadata.lorebookInjectionCount || 0,
+        createdAt: session.createdAt,
+        lastActiveAt: session.lastActiveAt,
       },
     });
   } catch (error) {
-    logger.error({
-      msg: 'Failed to retrieve session',
-      action: 'getSession',
-      sessionId: params.id,
-      error: error instanceof Error ? error.message : 'Unknown error',
-      stack: error instanceof Error ? error.stack : undefined,
-    });
-
     return NextResponse.json(
       {
         error: 'Failed to retrieve session',
+        message: error instanceof Error ? error.message : 'Unknown error',
+      },
+      { status: 500 }
+    );
+  }
+}
+
+/**
+ * DELETE /api/ccv3/session/[id]
+ * Delete a session (T034)
+ */
+export async function DELETE(
+  request: NextRequest,
+  { params }: RouteParams
+) {
+  try {
+    const sessionId = params.id;
+
+    const result = await sessionManager.deleteSession(sessionId);
+
+    if (!result.success) {
+      return NextResponse.json(
+        {
+          error: 'Failed to delete session',
+          message: result.error?.message || 'Unknown error',
+        },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: 'Session deleted successfully',
+    });
+  } catch (error) {
+    return NextResponse.json(
+      {
+        error: 'Failed to delete session',
         message: error instanceof Error ? error.message : 'Unknown error',
       },
       { status: 500 }
