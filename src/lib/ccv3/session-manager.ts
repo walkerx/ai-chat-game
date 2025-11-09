@@ -194,48 +194,6 @@ export class CCV3SessionManager {
   }
 
   /**
-   * Add a message to a session
-   */
-  async addMessage(sessionId: string, message: ChatMessage): Promise<ServiceResponse<CCV3Session>> {
-    const result = await this.getSession(sessionId);
-    if (!result.success || !result.data) {
-      return result;
-    }
-
-    const session = result.data;
-
-    // Add message
-    session.messages.push(message);
-    session.lastActiveAt = new Date();
-    session.metadata.totalMessages += 1;
-
-    // Check if we need to compress history
-    if (session.messages.length > this.MAX_MESSAGES_BEFORE_COMPRESSION) {
-      this.compressHistory(session);
-    }
-
-    // Update session
-    await this.updateSession(session);
-
-    return { success: true, data: session };
-  }
-
-  /**
-   * Get message history for a session
-   */
-  async getHistory(sessionId: string): Promise<ServiceResponse<ChatMessage[]>> {
-    const result = await this.getSession(sessionId);
-    if (!result.success || !result.data) {
-      return {
-        success: false,
-        error: result.error,
-      };
-    }
-
-    return { success: true, data: result.data.messages };
-  }
-
-  /**
    * Update lorebook context for a session
    */
   async updateLorebookContext(sessionId: string, context: Partial<LorebookContext>): Promise<ServiceResponse<CCV3Session>> {
@@ -293,22 +251,6 @@ export class CCV3SessionManager {
   }
 
   /**
-   * Track token usage
-   */
-  async trackTokenUsage(sessionId: string, tokens: number): Promise<ServiceResponse<CCV3Session>> {
-    const result = await this.getSession(sessionId);
-    if (!result.success || !result.data) {
-      return result;
-    }
-
-    const session = result.data;
-    session.metadata.tokenUsage += tokens;
-
-    await this.updateSession(session);
-    return { success: true, data: session };
-  }
-
-  /**
    * Mark first greeting as sent
    */
   async markFirstGreetingSent(sessionId: string): Promise<ServiceResponse<CCV3Session>> {
@@ -322,23 +264,6 @@ export class CCV3SessionManager {
 
     await this.updateSession(session);
     return { success: true, data: session };
-  }
-
-  /**
-   * Clean up expired sessions
-   */
-  cleanupExpiredSessions(): number {
-    const now = new Date();
-    let cleaned = 0;
-
-    for (const [sessionId, session] of this.sessionStore.entries()) {
-      if (this.isSessionExpired(session)) {
-        session.status = 'expired';
-        cleaned++;
-      }
-    }
-
-    return cleaned;
   }
 
   /**
@@ -791,7 +716,7 @@ export class CCV3SessionManager {
           const matchedEntries = session.lorebookContext.activeEntries || [];
           for (const ref of assistantMessage.metadata.lorebookReferences) {
             const existingIndex = matchedEntries.findIndex(
-              entry => entry.entry.name === ref || entry.entry.content.includes(ref.substring(0, 50))
+              entry => entry.entry.content.includes(ref.substring(0, 50))
             );
 
             if (existingIndex >= 0) {
@@ -802,8 +727,6 @@ export class CCV3SessionManager {
               // but we track it anyway for completeness
               matchedEntries.push({
                 entry: {
-                  id: `tracked-${Date.now()}`,
-                  name: ref.substring(0, 50),
                   content: ref,
                   keys: [],
                   enabled: true,
@@ -812,8 +735,7 @@ export class CCV3SessionManager {
                   constant: false
                 },
                 activationCount: 1,
-                lastActivated: new Date(),
-                score: 0.0
+                lastActivated: new Date()
               });
             }
           }
@@ -1364,15 +1286,15 @@ export class CCV3SessionManager {
 
     // Log warnings for performance issues
     if (metrics.averageResponseTime > 3000) {
-      logger.warn('Average response time is high (>3s)', { averageResponseTime: metrics.averageResponseTime });
+      logger.warn({ averageResponseTime: metrics.averageResponseTime }, 'Average response time is high (>3s)');
     }
 
     if (metrics.requestsPerMinute > 100) {
-      logger.warn('High request rate detected (>100/min)', { requestsPerMinute: metrics.requestsPerMinute });
+      logger.warn({ requestsPerMinute: metrics.requestsPerMinute }, 'High request rate detected (>100/min)');
     }
 
     if (metrics.activeSessions > 50) {
-      logger.warn('High number of active sessions (>50)', { activeSessions: metrics.activeSessions });
+      logger.warn({ activeSessions: metrics.activeSessions }, 'High number of active sessions (>50)');
     }
   }
 
@@ -1457,10 +1379,36 @@ export class CCV3SessionManager {
 }
 
 // =============================================================================
-// Singleton Instance
+// Singleton Instance with globalThis persistence
 // =============================================================================
 
 /**
- * Default session manager instance
+ * Global key for storing session manager instance
+ * Uses globalThis to persist across Next.js hot reloads
  */
-export const sessionManager = new CCV3SessionManager();
+const GLOBAL_SESSION_MANAGER_KEY = '__CCV3_SESSION_MANAGER_INSTANCE__';
+
+/**
+ * Get or create session manager singleton
+ * Uses globalThis to persist across Next.js hot reloads
+ */
+export function getSessionManager(): CCV3SessionManager {
+  // @ts-ignore - globalThis type extension
+  if (!globalThis[GLOBAL_SESSION_MANAGER_KEY]) {
+    // @ts-ignore - globalThis type extension
+    globalThis[GLOBAL_SESSION_MANAGER_KEY] = new CCV3SessionManager();
+    logger.info('Created new CCV3SessionManager instance and stored in globalThis');
+  }
+  // @ts-ignore - globalThis type extension
+  const instance = globalThis[GLOBAL_SESSION_MANAGER_KEY] as CCV3SessionManager;
+  logger.debug({
+    sessionCount: instance.getSessionStats().totalSessions
+  }, 'Retrieved CCV3SessionManager instance');
+  return instance;
+}
+
+/**
+ * Default session manager instance (backwards compatibility)
+ * @deprecated Use getSessionManager() instead
+ */
+export const sessionManager = getSessionManager();

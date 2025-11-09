@@ -125,7 +125,7 @@ export default function CCV3ChatPage() {
           messages: [
             ...session.messages,
             { role: 'user', content: userMessage, timestamp: new Date().toISOString() },
-            data.response.message,
+            data.message,
           ],
         });
       } else {

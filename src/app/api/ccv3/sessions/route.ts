@@ -19,25 +19,26 @@ export async function GET(request: NextRequest) {
     const userId = searchParams.get('userId') || 'anonymous';
 
     // Get all sessions from the session manager
-    const allSessions = Array.from((sessionManager as any).sessionStore.values());
+    const allSessions = Array.from((sessionManager as any).sessionStore.values()) as any[];
 
     // Filter by userId
-    const userSessions = allSessions.filter(session => session.userId === userId);
+    const userSessions = allSessions.filter(session => (session as any).userId === userId);
 
     // Convert to SessionSummary format
     const sessionSummaries: SessionSummary[] = userSessions.map(session => {
+      const s = session as any;
       // Get the last message from history
-      const lastMessage = session.messages.length > 0
-        ? session.messages[session.messages.length - 1].content
+      const lastMessage = s.messages.length > 0
+        ? s.messages[s.messages.length - 1].content
         : undefined;
 
       return {
-        id: session.id,
-        characterName: session.characterId,
-        status: session.status,
+        id: s.id,
+        characterName: s.characterId,
+        status: s.status,
         lastMessage,
-        lastActiveAt: session.lastActiveAt.toISOString(),
-        totalMessages: session.messages.length,
+        lastActiveAt: s.lastActiveAt.toISOString(),
+        totalMessages: s.messages.length,
       };
     });
 

@@ -9,7 +9,7 @@
 
 import type { LorebookEntry, CharacterBook, ChatMessage } from './types';
 import { getGlobalLorebookApi, type LorebookApi } from './lorebook/api';
-import { createLorebookTemplateIntegration, type LorebookTemplateIntegration, type LorebookContext } from './template/lorebook-integration';
+import { createLorebookTemplateIntegration, type LorebookTemplateIntegration } from './template/lorebook-integration';
 import type { LorebookUpdateResult } from './lorebook/types';
 import pino from 'pino';
 
@@ -54,7 +54,7 @@ export class LorebookEngine {
 
     if (characterBook) {
       // Register the character book
-      this.api.registerCharacterBook(characterId, characterBook);
+      this.api.registerCharacterBook(characterId, characterBook as any);
       logger.debug({ characterId, entryCount: characterBook.entries.length }, 'Registered character book');
 
       // Build index for performance
@@ -100,14 +100,14 @@ export class LorebookEngine {
     }
 
     // Filter by relevance score and convert to simple LorebookEntry array
-    const matchedEntries: LorebookEntry[] = updateResult.entries
+    const matchedEntries = updateResult.entries
       .filter(result => result.score >= minRelevance)
       .slice(0, maxEntries)
       .map(result => ({
         ...result.entry,
         _matchScore: result.score,
         _activationCount: result.entry._matchCount || 0
-      }));
+      })) as unknown as LorebookEntry[];
 
     logger.info(
       {
@@ -204,14 +204,14 @@ export class LorebookEngine {
     messages: ChatMessage[],
     currentMessage: string,
     turnCount: number = 0
-  ): Promise<LorebookContext> {
+  ): Promise<any> {
     if (!this.characterId) {
       throw new Error('Lorebook engine not initialized for any character');
     }
 
     return await this.templateIntegration.updateLorebook(
-      characterBook,
-      messages,
+      characterBook as any,
+      messages as any,
       currentMessage,
       turnCount
     );
@@ -225,7 +225,7 @@ export class LorebookEngine {
     templateContext: Record<string, unknown>,
     lorebookContext: LorebookContext
   ): void {
-    this.templateIntegration.injectIntoTemplateContext(templateContext, lorebookContext);
+    this.templateIntegration.injectIntoTemplateContext(templateContext, lorebookContext as any);
     logger.debug('Injected lorebook entries into template context');
   }
 
@@ -233,7 +233,7 @@ export class LorebookEngine {
    * Render lorebook for template output (T021)
    */
   renderLorebook(lorebookContext: LorebookContext): string {
-    return this.templateIntegration.renderLorebookOutput(lorebookContext);
+    return this.templateIntegration.renderLorebookOutput(lorebookContext as any);
   }
 
   /**
@@ -277,7 +277,11 @@ export class LorebookEngine {
         this.invertedIndex.get(normalizedKey)!.push(entry);
 
         // Build direct mapping for exact key lookups
-        this.keyToEntries.set(`${entry.id}:${key}`, entry);
+        const entryKey = `${entry.insertion_order}:${key}`;
+        if (!this.keyToEntries.has(entryKey)) {
+          this.keyToEntries.set(entryKey, []);
+        }
+        this.keyToEntries.get(entryKey)!.push(entry);
 
         // Pre-compile and cache regex patterns
         this.cacheCompiledPattern(key);
@@ -346,7 +350,7 @@ export class LorebookEngine {
         if (pattern && pattern.test(message)) {
           // Add all entries that match this key
           for (const entry of keyEntries) {
-            optimizedMatches.set(entry.id, entry);
+            optimizedMatches.set(entry.insertion_order.toString(), entry);
           }
         }
       }
@@ -356,7 +360,7 @@ export class LorebookEngine {
         for (const key of entry.keys) {
           const normalizedKey = this.normalizeKey(key);
           if (message.includes(normalizedKey)) {
-            optimizedMatches.set(entry.id, entry);
+            optimizedMatches.set(entry.insertion_order.toString(), entry);
             break;
           }
         }
@@ -466,7 +470,7 @@ export class LorebookContext {
   trackActivations(activeEntries: Array<{ entry: LorebookEntry; score: number }>): void {
     // Update active entries
     this.activeEntries = activeEntries.map(({ entry, score }) => {
-      const existing = this.activeEntries.find(a => a.entry.id === entry.id);
+      const existing = this.activeEntries.find(a => a.entry.insertion_order === entry.insertion_order);
       if (existing) {
         existing.activationCount += 1;
         existing.lastActivated = new Date();

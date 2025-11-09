@@ -7,6 +7,8 @@ import { CCV3CharacterCard, ChatMessage, TemplateContext, CCV3Context, AIProvide
 import { characterService } from './character-service';
 import { sessionManager } from './session-manager';
 import { lorebookEngine } from './lorebook-engine';
+import { AIProvider } from '../ai-providers/base';
+import { AIProviderFactory } from '../ai-providers/factory';
 import pino from 'pino';
 
 const logger = pino({ name: 'ccv3-template-engine' });
@@ -20,12 +22,18 @@ const logger = pino({ name: 'ccv3-template-engine' });
  * Provides both basic and advanced prompt composition
  */
 export class CCV3TemplateEngine {
-  private aiProvider: 'openai' | 'anthropic' = 'openai';
+  private aiProvider: AIProvider;
   private readonly MAX_CONTEXT_TOKENS = 12000;
   private readonly MAX_HISTORY_MESSAGES = 50;
 
   constructor() {
-    logger.info('CCV3 Template Engine initialized with advanced features');
+    // Initialize AI provider (OpenAI by default, can be changed via environment)
+    const providerId = (process.env.AI_PROVIDER || 'openai') as 'openai' | 'anthropic';
+    const apiKey = process.env.OPENAI_API_KEY || process.env.ANTHROPIC_API_KEY;
+
+    this.aiProvider = AIProviderFactory.create(providerId, { apiKey });
+
+    logger.info({ provider: providerId }, 'CCV3 Template Engine initialized with AI provider');
   }
 
   /**
@@ -75,21 +83,36 @@ export class CCV3TemplateEngine {
   async generateResponse(
     prompt: string,
     config: AIProviderConfig = {
-      model: 'gpt-4',
-      temperature: 0.8,
+      model: 'deepseek-v3-1-250821',
+      temperature: 0.7,
       maxTokens: 1000,
     }
   ): Promise<ServiceResponse<string>> {
     try {
-      // For now, return a mock response to complete User Story 1
-      // TODO: Integrate with actual AI provider in future iterations
-      const mockResponse = this.generateMockResponse(prompt);
+      // Convert prompt to chat messages format
+      const messages: AIChatMessage[] = [
+        {
+          role: 'system',
+          content: prompt,
+        }
+      ];
+
+      // Call AI provider
+      const response = await this.aiProvider.chat({
+        messages,
+        model: config.model || 'deepseek-v3-1-250821',
+        temperature: config.temperature || 0.7,
+        maxTokens: config.maxTokens || 1000,
+      });
+
+      logger.debug({ model: config.model, tokens: response.usage?.total }, 'AI response generated');
 
       return {
         success: true,
-        data: mockResponse,
+        data: response.content,
       };
     } catch (error) {
+      logger.error({ error }, 'Failed to generate AI response');
       return {
         success: false,
         error: {
@@ -240,21 +263,6 @@ export class CCV3TemplateEngine {
     return messages
       .map(msg => `${msg.role}: ${msg.content}`)
       .join('\n');
-  }
-
-  /**
-   * Generate a mock response (for User Story 1 MVP)
-   */
-  private generateMockResponse(prompt: string): string {
-    // Simple mock response - TODO: Replace with actual AI integration
-    const responses = [
-      "I understand what you're asking. Let me think about this carefully.",
-      "That's an interesting question. Based on my knowledge and experience, I'd say...",
-      "I appreciate you sharing that with me. Here's my perspective on the matter:",
-      "Thank you for the question. I believe the answer depends on several factors...",
-    ];
-
-    return responses[Math.floor(Math.random() * responses.length)];
   }
 
   /**
