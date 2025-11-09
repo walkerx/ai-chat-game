@@ -156,7 +156,7 @@ tests/
     └── ccv3-chat-e2e.test.ts       # New: End-to-end chat tests
 ```
 
-**Structure Decision**: Web application using Next.js 14 App Router. The feature adds two new page routes (`/ccv3-chat` and `/characters`) and API routes under `/api/ccv3/`. All modifications extend existing modules without breaking changes.
+**Structure Decision**: Web application using Next.js 14 App Router. The feature adds two new page routes (`/ccv3-chat` and `/characters`) and API routes under `/api/`. All modifications extend existing modules without breaking changes.
 
 ## Complexity Tracking
 

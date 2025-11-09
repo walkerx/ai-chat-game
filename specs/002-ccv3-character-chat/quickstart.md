@@ -56,7 +56,7 @@ OPENAI_BASE_URL=https://api.openai.com/v1
 ### Create a Chat Session
 
 ```typescript
-const response = await fetch('/api/ccv3/create-session', {
+const response = await fetch('/api/conversations', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({
@@ -73,7 +73,7 @@ const session = await response.json();
 ### Send a Message
 
 ```typescript
-const response = await fetch('/api/ccv3/send-message', {
+const response = await fetch('/api/conversations/ID/messages', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({
@@ -89,7 +89,7 @@ const result = await response.json();
 ### Get Session
 
 ```typescript
-const response = await fetch('/api/ccv3/session/session-id-here');
+const response = await fetch('/api/conversations/session-id-here');
 const session = await response.json();
 // Returns full session with message history
 ```
@@ -109,13 +109,13 @@ export default function CharactersPage() {
   const [characters, setCharacters] = useState([]);
 
   useEffect(() => {
-    fetch('/api/ccv3/characters')
+    fetch('/api/characters')
       .then(res => res.json())
       .then(data => setCharacters(data.characters));
   }, []);
 
   const startChat = async (characterId: string) => {
-    const response = await fetch('/api/ccv3/create-session', {
+    const response = await fetch('/api/conversations', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -168,7 +168,7 @@ export default function CCV3Chat({ searchParams }: { searchParams: { id?: string
   useEffect(() => {
     if (sessionId) {
       // Load session
-      fetch(`/api/ccv3/session/${sessionId}`)
+      fetch(`/api/conversations/${sessionId}`)
         .then(res => res.json())
         .then(session => setMessages(session.messages));
     }
@@ -189,7 +189,7 @@ export default function CCV3Chat({ searchParams }: { searchParams: { id?: string
     setIsLoading(true);
 
     try {
-      const response = await fetch('/api/ccv3/send-message', {
+      const response = await fetch('/api/conversations/ID/messages', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -277,7 +277,7 @@ export async function createCCV3Session(data: z.infer<typeof createSessionSchema
 
 ### 2. Create API Routes
 
-Create `/src/app/api/ccv3/create-session/route.ts`:
+Create `/src/app/api/conversations/route.ts`:
 
 ```typescript
 import { NextRequest, NextResponse } from 'next/server';
@@ -389,7 +389,7 @@ describe('CCV3 Chat E2E', () => {
 
 ```typescript
 try {
-  const response = await fetch('/api/ccv3/send-message', {
+  const response = await fetch('/api/conversations/ID/messages', {
     method: 'POST',
     body: JSON.stringify({ sessionId, message })
   });

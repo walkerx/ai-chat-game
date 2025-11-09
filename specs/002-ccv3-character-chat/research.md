@@ -92,11 +92,11 @@ The planning phase identified the following areas requiring research to ensure p
 **Rationale**: Use Next.js App Router API routes matching existing `/api/game/*` structure:
 
 **New Endpoints**:
-- `POST /api/ccv3/create-session` - Creates new chat session from character card
-- `POST /api/ccv3/send-message` - Sends message and gets character response
-- `GET /api/ccv3/session/[id]` - Retrieves session state
-- `GET /api/ccv3/sessions` - Lists user's CCV3 chat sessions
-- `GET /api/ccv3/characters` - Lists available character cards
+- `POST /api/conversations` - Creates new chat session from character card
+- `POST /api/conversations/ID/messages` - Sends message and gets character response
+- `GET /api/conversations/[id]` - Retrieves session state
+- `GET /api/conversationss` - Lists user's CCV3 chat sessions
+- `GET /api/characters` - Lists available character cards
 
 **Alternatives Considered**:
 - WebSocket for real-time: Overkill for MVP

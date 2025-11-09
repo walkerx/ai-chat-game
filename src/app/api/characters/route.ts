@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { characterService } from '@/lib/ccv3/character-service';
-import { CharacterListResponse } from '@/lib/ccv3/types';
+import { characterService } from '@/lib/character';
+import { CharacterSummary } from '@/lib/character/types';
 
 export async function GET(request: NextRequest) {
   try {

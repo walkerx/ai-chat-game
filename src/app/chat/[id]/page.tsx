@@ -20,7 +20,7 @@ export default function ChatPage() {
 
   const createSession = useCallback(async () => {
     try {
-      const response = await fetch('/api/ccv3/create-session', {
+      const response = await fetch('/api/conversations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -71,11 +71,10 @@ export default function ChatPage() {
     setLoading(true);
 
     try {
-      const response = await fetch('/api/ccv3/send-message', {
+      const response = await fetch(`/api/conversations/${sessionId}/messages`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          sessionId,
           message: input
         })
       });

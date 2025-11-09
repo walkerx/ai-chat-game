@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { characterService } from '@/lib/ccv3/character-service';
-import { CharacterDetailResponse } from '@/lib/ccv3/types';
+import { characterService } from '@/lib/character';
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { characterId: string } }
+  { params }: { params: { id: string } }
 ) {
   try {
-    const { characterId } = params;
+    const { id: characterId } = params;
 
     if (!characterId) {
       return NextResponse.json(

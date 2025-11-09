@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { sessionManager } from '@/lib/ccv3/session-manager';
-import { characterService } from '@/lib/ccv3/character-service';
+import { conversationManager } from '@/lib/conversation';
+import { characterService } from '@/lib/character';
 
 interface RouteParams {
   params: {
@@ -9,8 +9,8 @@ interface RouteParams {
 }
 
 /**
- * GET /api/ccv3/session/[id]
- * Get session details (T032)
+ * GET /api/conversations/[id]
+ * Get conversation details
  */
 export async function GET(
   request: NextRequest,
@@ -20,7 +20,7 @@ export async function GET(
     const sessionId = params.id;
 
     // Get session from session manager
-    const result = await sessionManager.getSession(sessionId);
+    const result = await conversationManager.getSession(sessionId);
 
     if (!result.success || !result.data) {
       return NextResponse.json(
@@ -85,8 +85,8 @@ export async function GET(
 }
 
 /**
- * DELETE /api/ccv3/session/[id]
- * Delete a session (T034)
+ * DELETE /api/conversations/[id]
+ * Delete a conversation
  */
 export async function DELETE(
   request: NextRequest,
@@ -95,7 +95,7 @@ export async function DELETE(
   try {
     const sessionId = params.id;
 
-    const result = await sessionManager.deleteSession(sessionId);
+    const result = await conversationManager.deleteSession(sessionId);
 
     if (!result.success) {
       return NextResponse.json(

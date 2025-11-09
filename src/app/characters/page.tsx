@@ -9,7 +9,7 @@ export default function CharactersPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch('/api/ccv3/characters')
+    fetch('/api/characters')
       .then(res => res.json())
       .then(data => {
         setCharacters(data.characters || []);

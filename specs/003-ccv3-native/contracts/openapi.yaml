@@ -7,8 +7,8 @@ info:
     name: CCV3 API Support
 
 servers:
-  - url: /api/ccv3
-    description: CCV3 API server
+  - url: /api
+    description: API server
 
 paths:
   /characters:
@@ -73,19 +73,58 @@ paths:
         '500':
           description: Internal server error
 
-  /create-session:
+  /conversations:
+    get:
+      summary: List user conversations
+      tags: [Conversations]
+      parameters:
+        - name: userId
+          in: query
+          required: false
+          description: Filter by user ID
+          schema:
+            type: string
+            maxLength: 100
+        - name: status
+          in: query
+          required: false
+          description: Filter by conversation status
+          schema:
+            type: string
+            enum: [active, paused, expired]
+      responses:
+        '200':
+          description: List of user conversations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  conversations:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ConversationSummary'
+                  total:
+                    type: integer
+                    example: 3
+        '500':
+          description: Internal server error
+
     post:
-      summary: Create a new chat session
-      tags: [Sessions]
+      summary: Create a new conversation
+      tags: [Conversations]
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateSessionRequest'
+              $ref: '#/components/schemas/CreateConversationRequest'
       responses:
         '201':
-          description: Session created successfully
+          description: Conversation created successfully
           content:
             application/json:
               schema:
@@ -103,60 +142,20 @@ paths:
         '500':
           description: Internal server error
 
-  /sessions:
+  /conversations/{conversationId}:
     get:
-      summary: List user sessions
-      tags: [Sessions]
+      summary: Get conversation details
+      tags: [Conversations]
       parameters:
-        - name: userId
-          in: query
-          required: false
-          description: Filter by user ID
-          schema:
-            type: string
-            maxLength: 100
-        - name: status
-          in: query
-          required: false
-          description: Filter by session status
-          schema:
-            type: string
-            enum: [active, paused, expired]
-      responses:
-        '200':
-          description: List of user sessions
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  success:
-                    type: boolean
-                    example: true
-                  sessions:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/SessionSummary'
-                  total:
-                    type: integer
-                    example: 3
-        '500':
-          description: Internal server error
-
-  /session/{sessionId}:
-    get:
-      summary: Get session details
-      tags: [Sessions]
-      parameters:
-        - name: sessionId
+        - name: conversationId
           in: path
           required: true
-          description: Session ID
+          description: Conversation ID
           schema:
             type: string
       responses:
         '200':
-          description: Session details
+          description: Conversation details
           content:
             application/json:
               schema:
@@ -168,13 +167,61 @@ paths:
                   session:
                     $ref: '#/components/schemas/CCV3Session'
         '404':
-          description: Session not found
+          description: Conversation not found
         '410':
-          description: Session expired
+          description: Conversation expired
         '500':
           description: Internal server error
 
-  /send-message:
+    delete:
+      summary: Delete a conversation
+      tags: [Conversations]
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          description: Conversation ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Conversation deleted successfully
+        '404':
+          description: Conversation not found
+        '500':
+          description: Internal server error
+
+  /conversations/{conversationId}/messages:
+    get:
+      summary: Get conversation messages
+      tags: [Messages]
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          description: Conversation ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of messages
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  messages:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ChatMessage'
+        '404':
+          description: Conversation not found
+        '500':
+          description: Internal server error
+
     post:
       summary: Send a message and get character response
       tags: [Messages]
@@ -195,33 +242,14 @@ paths:
                   success:
                     type: boolean
                     example: true
-                  response:
-                    $ref: '#/components/schemas/SendMessageResponse'
+                  message:
+                    $ref: '#/components/schemas/ChatMessage'
         '400':
-          description: Invalid request or session not active
+          description: Invalid request or conversation not active
         '404':
-          description: Session not found
+          description: Conversation not found
         '410':
-          description: Session expired
-        '500':
-          description: Internal server error
-
-  /session/{sessionId}:
-    delete:
-      summary: Delete a session
-      tags: [Sessions]
-      parameters:
-        - name: sessionId
-          in: path
-          required: true
-          description: Session ID
-          schema:
-            type: string
-      responses:
-        '200':
-          description: Session deleted successfully
-        '404':
-          description: Session not found
+          description: Conversation expired
         '500':
           description: Internal server error
 
@@ -332,7 +360,7 @@ components:
           type: boolean
           example: true
 
-    CreateSessionRequest:
+    CreateConversationRequest:
       type: object
       required:
         - characterId
@@ -426,7 +454,7 @@ components:
               type: boolean
               example: true
 
-    SessionSummary:
+    ConversationSummary:
       type: object
       properties:
         id:
@@ -485,12 +513,8 @@ components:
     SendMessageRequest:
       type: object
       required:
-        - sessionId
         - message
       properties:
-        sessionId:
-          type: string
-          example: "sess_20231108_abc123"
         message:
           type: string
           maxLength: 4000
@@ -523,10 +547,10 @@ components:
       properties:
         error:
           type: string
-          example: "Session not found"
+          example: "Conversation not found"
         message:
           type: string
-          example: "The requested session does not exist or has expired"
+          example: "The requested conversation does not exist or has expired"
         code:
           type: string
-          example: "SESSION_NOT_FOUND"
+          example: "CONVERSATION_NOT_FOUND"

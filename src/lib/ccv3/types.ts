@@ -250,9 +250,9 @@ export interface CharacterDetail {
 }
 
 /**
- * Session summary for listing
+ * Conversation summary for listing
  */
-export interface SessionSummary {
+export interface ConversationSummary {
   id: string;
   characterName: string;
   status: 'active' | 'paused' | 'expired';
@@ -345,15 +345,15 @@ export interface CharacterDetailResponse {
 }
 
 /**
- * Session service responses
+ * Conversation service responses
  */
-export interface SessionListResponse {
-  sessions: SessionSummary[];
+export interface ConversationListResponse {
+  conversations: ConversationSummary[];
   total: number;
 }
 
-export interface SessionCreateResponse {
-  session: CCV3Session;
+export interface ConversationCreateResponse {
+  conversation: CCV3Session;
 }
 
 // =============================================================================

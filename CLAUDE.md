@@ -86,12 +86,23 @@ GameResponse returned to UI (description, choices, scene, status)
 
 ### API Routes (Next.js App Router)
 
+#### CCV3 Character Chat
+- `GET /api/characters` - List available characters
+- `GET /api/characters/[id]` - Get character details
+- `GET /api/conversations` - List user conversations
+- `POST /api/conversations` - Create new conversation
+- `GET /api/conversations/[id]` - Get conversation details
+- `DELETE /api/conversations/[id]` - Delete conversation
+- `GET /api/conversations/[id]/messages` - Get conversation messages
+- `POST /api/conversations/[id]/messages` - Send message to character
+
+#### Game Engine (Legacy)
 - `POST /api/game/create-session` - Initialize new game from template
 - `POST /api/game/process-turn` - Send player input, get AI response
 - `GET /api/game/session/[id]` - Retrieve session state
 - `GET /api/templates` - List available game templates
 
-### Session Structure
+### Session Structure (Game Engine)
 
 ```typescript
 GameSession {
@@ -110,12 +121,36 @@ GameSession {
 }
 ```
 
-### Key Types (`src/lib/types.ts`)
+### Conversation Structure (CCV3 Character Chat)
 
+```typescript
+CCV3Session {
+  id: string
+  userId: string
+  characterId: string
+  status: 'active' | 'paused' | 'expired'
+  createdAt: Date
+  lastActiveAt: Date
+  messages: ChatMessage[]  // Full chat history
+  lorebookContext: LorebookContext
+  metadata: SessionMetadata
+}
+```
+
+### Key Types
+
+**Game Engine** (`src/lib/types.ts`):
 - `GameSession` - Complete session state
 - `GameResponse` - AI output format (description, choices, scene, status)
 - `PromptTemplate` - 4-layer template definition with Zod schema
 - `GameContext` - Runtime context passed to template engine
+
+**CCV3 Character Chat** (`src/lib/ccv3/types.ts`):
+- `CCV3Session` - Complete conversation state
+- `ChatMessage` - Individual message in conversation
+- `CCV3CharacterCard` - Character Card V3 format
+- `LorebookEntry` - Knowledge base entry
+- `ConversationSummary` - Conversation list item
 
 ## Development Patterns
 
@@ -150,7 +185,7 @@ GameSession {
 
 ### Session Persistence
 
-**Current**: In-memory Map in `GameEngine.sessionStore`
+**Current**: In-memory Map in `CCV3SessionManager.sessionStore` and `GameEngine.sessionStore`
 
 - Persists during dev mode via globalThis singleton
 - Lost on server restart
@@ -165,13 +200,29 @@ GameSession {
 ```text
 src/
 ├── app/                      # Next.js 14 App Router
-│   ├── api/
-│   │   └── game/            # Game API routes
-│   ├── game/                # Game UI page
+│   ├── api/                  # API routes
+│   │   ├── characters/       # Character management
+│   │   │   ├── route.ts      # GET /api/characters
+│   │   │   └── [id]/
+│   │   │       └── route.ts  # GET /api/characters/:id
+│   │   └── conversations/    # Conversation management
+│   │       ├── route.ts      # GET, POST /api/conversations
+│   │       └── [id]/
+│   │           ├── route.ts  # GET, DELETE /api/conversations/:id
+│   │           └── messages/
+│   │               └── route.ts # GET, POST /api/conversations/:id/messages
+│   ├── characters/          # Character listing page
+│   ├── chat/[id]/           # Chat interface page
 │   └── page.tsx            # Home page
 ├── components/
 │   └── GameChat.tsx        # Chat interface component
 ├── lib/
+│   ├── ccv3/               # CCV3 character chat system
+│   │   ├── session-manager.ts
+│   │   ├── character-service.ts
+│   │   ├── ai-provider.ts
+│   │   ├── types.ts
+│   │   └── schemas.ts
 │   ├── ai-providers/       # AI provider implementations
 │   ├── templates/          # Game templates (4-layer system)
 │   ├── game-engine.ts      # Core game engine

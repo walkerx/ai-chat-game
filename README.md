@@ -289,14 +289,14 @@ CCV3角色聊天是基于Character Card V3格式的AI角色对话系统，让您
 #### 列出可用角色
 
 ```typescript
-const response = await fetch('/api/ccv3/characters');
+const response = await fetch('/api/characters');
 const data = await response.json();
 ```
 
 #### 创建聊天会话
 
 ```typescript
-const response = await fetch('/api/ccv3/create-session', {
+const response = await fetch('/api/conversations', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({
@@ -313,28 +313,27 @@ console.log(`会话ID: ${session.id}`);
 #### 发送消息
 
 ```typescript
-const response = await fetch('/api/ccv3/send-message', {
+const response = await fetch('/api/conversations/session-id/messages', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({
-    sessionId: 'session-id',
     message: '你好，告诉我关于这个世界的故事'
   })
 });
 
 const result = await response.json();
-console.log(`角色回答: ${result.response.message.content}`);
+console.log(`角色回答: ${result.message.content}`);
 ```
 
-#### 获取会话详情
+#### 获取对话详情
 
 ```typescript
-const response = await fetch('/api/ccv3/session/session-id');
-const session = await response.json();
+const response = await fetch('/api/conversations/conversation-id');
+const conversation = await response.json();
 
-console.log(`角色: ${session.character.name}`);
-console.log(`消息数: ${session.metadata.totalMessages}`);
-console.log(`知识库引用次数: ${session.metadata.lorebookInjectionCount}`);
+console.log(`角色: ${conversation.character.name}`);
+console.log(`消息数: ${conversation.messages.length}`);
+console.log(`知识库引用次数: ${conversation.lorebookActivations}`);
 ```
 
 ### 创建自定义角色
@@ -387,26 +386,25 @@ console.log(`知识库引用次数: ${session.metadata.lorebookInjectionCount}`)
 
 ### 高级用法
 
-#### 多用户会话管理
+#### 多用户对话管理
 
 ```typescript
-// 为每个用户创建独立会话
-const session1 = await createSession({ userId: 'user-1' });
-const session2 = await createSession({ userId: 'user-2' });
+// 为每个用户创建独立对话
+const conversation1 = await createConversation({ userId: 'user-1' });
+const conversation2 = await createConversation({ userId: 'user-2' });
 
-// 列出特定用户的所有会话
-const response = await fetch('/api/ccv3/sessions?userId=user-1');
+// 列出特定用户的所有对话
+const response = await fetch('/api/conversations?userId=user-1');
 ```
 
-#### 会话元数据
+#### 对话元数据
 
 ```typescript
-const session = await getSession(sessionId);
+const conversation = await getConversation(conversationId);
 console.log({
-  totalMessages: session.metadata.totalMessages,
-  tokenUsage: session.metadata.tokenUsage,
-  lorebookInjections: session.metadata.lorebookInjectionCount,
-  lastActiveAt: session.metadata.lastActiveAt
+  totalMessages: conversation.messages.length,
+  status: conversation.status,
+  lastActiveAt: conversation.lastActiveAt
 });
 ```
 
@@ -423,8 +421,8 @@ console.log({
 ### 故障排除
 
 #### 角色无响应
-- 检查会话状态：`/api/ccv3/session/{id}`
-- 确保会话状态为 `active`
+- 检查对话状态：`/api/conversations/{id}`
+- 确保对话状态为 `active`
 - 检查API密钥配置
 
 #### Lorebook未激活
@@ -433,10 +431,10 @@ console.log({
 - 尝试在消息中使用条目关键词
 - 检查条目大小（建议100-500 tokens）
 
-#### 会话已过期
-- 会话默认30天过期
-- 创建新会话继续对话
-- 定期检查活跃会话列表
+#### 对话已过期
+- 对话默认30天过期
+- 创建新对话继续聊天
+- 定期检查活跃对话列表
 
 ### 完整文档
 

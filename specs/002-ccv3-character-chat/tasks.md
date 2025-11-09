@@ -106,13 +106,13 @@ This document contains the complete implementation task list for the CCV3 Direct
 
 ### Backend Implementation
 
-- [x] T009 [P] [US1] Create API route: GET /api/ccv3/characters in src/app/api/ccv3/characters/route.ts
+- [x] T009 [P] [US1] Create API route: GET /api/characters in src/app/api/characters/route.ts
   - List all character cards from @cards directory
   - Return CharacterSummary[] with id, name, description, tags, filePath
   - Handle file system errors gracefully
   - Return 500 status on server errors
 
-- [x] T010 [P] [US1] Create API route: POST /api/ccv3/create-session in src/app/api/ccv3/create-session/route.ts
+- [x] T010 [P] [US1] Create API route: POST /api/conversations in src/app/api/conversations/route.ts
   - Accept CreateSessionRequest (characterId, playerName, userId, initialMessage)
   - Validate request with Zod schema
   - Load and validate CCV3 character card
@@ -120,13 +120,13 @@ This document contains the complete implementation task list for the CCV3 Direct
   - Return CreateSessionResponse with session data
   - Return 404 if character not found, 400 if invalid request
 
-- [x] T011 [US1] Create API route: GET /api/ccv3/session/[id] in src/app/api/ccv3/session/[id]/route.ts
+- [x] T011 [US1] Create API route: GET /api/conversations/[id] in src/app/api/conversations/[id]/route.ts
   - Retrieve session by ID from sessionStore
   - Return CCV3ChatSession with full state
   - Return 404 if session not found
   - Include character data, messages, and metadata
 
-- [x] T012 [US1] Create API route: POST /api/ccv3/send-message in src/app/api/ccv3/send-message/route.ts
+- [x] T012 [US1] Create API route: POST /api/conversations/ID/messages in src/app/api/conversations/ID/messages/route.ts
   - Accept SendMessageRequest (sessionId, message)
   - Validate message content (max 4000 chars, sanitized)
   - Process message through CCV3 chat service
@@ -137,7 +137,7 @@ This document contains the complete implementation task list for the CCV3 Direct
 ### Frontend Implementation
 
 - [x] T013 [US1] Create character selection page in src/app/characters/page.tsx
-  - Fetch and display available characters from /api/ccv3/characters
+  - Fetch and display available characters from /api/characters
   - Show character name, description, tags
   - "Start Chat" button for each character
   - Create session on button click
@@ -255,7 +255,7 @@ This document contains the complete implementation task list for the CCV3 Direct
   - Persist lorebook context and active entries
   - Use globalThis pattern for dev hot reload
 
-- [x] T025 [US3] Create sessions list API in src/app/api/ccv3/sessions/route.ts ✅
+- [x] T025 [US3] Create sessions list API in src/app/api/conversationss/route.ts ✅
   - List all sessions for current user
   - Return SessionSummary[] with id, characterName, status, lastMessage
   - Sort by lastActiveAt descending
@@ -279,7 +279,7 @@ This document contains the complete implementation task list for the CCV3 Direct
 ### Frontend Implementation
 
 - [x] T028 [US3] Add session list to characters page in src/app/characters/page.tsx ✅
-  - Fetch user's sessions from /api/ccv3/sessions
+  - Fetch user's sessions from /api/conversationss
   - Display "Continue Chat" for active sessions
   - Show last message preview and timestamp
   - "Start New Chat" button for fresh sessions

@@ -62,9 +62,9 @@
 - [x] T010 [P] [US1] Create session initialization logic in src/lib/ccv3/session-manager.ts (createSession, initializeContext)
 - [x] T011 [P] [US1] Create first message handling in src/lib/ccv3/session-manager.ts (sendFirstMessage, handleFirstMes)
 - [x] T012 [US1] Implement basic character response generation in src/lib/ccv3/template-engine.ts (composeBasicPrompt, generateResponse)
-- [x] T013 [US1] Create character listing API route in src/app/api/ccv3/characters/route.ts (GET /api/ccv3/characters)
-- [x] T014 [US1] Create character details API route in src/app/api/ccv3/characters/[characterId]/route.ts (GET /api/ccv3/characters/{characterId})
-- [x] T015 [US1] Create session creation API route in src/app/api/ccv3/create-session/route.ts (POST /api/ccv3/create-session)
+- [x] T013 [US1] Create character listing API route in src/app/api/characters/route.ts (GET /api/characters)
+- [x] T014 [US1] Create character details API route in src/app/api/characters/[characterId]/route.ts (GET /api/characters/{characterId})
+- [x] T015 [US1] Create session creation API route in src/app/api/conversations/route.ts (POST /api/conversations)
 - [x] T016 [US1] Create basic chat UI page in src/app/ccv3-chat/page.tsx
 - [x] T017 [US1] Create character card example file in /cards/elder-sage.json (from quickstart.md)
 
@@ -119,10 +119,10 @@
 ### Implementation for User Story 4
 
 - [x] T030 [P] [US4] Enhance session storage in src/lib/ccv3/session-manager.ts (saveSession, loadSession, sessionExpiry)
-- [x] T031 [P] [US4] Create session list API route in src/app/api/ccv3/sessions/route.ts (GET /api/ccv3/sessions)
-- [x] T032 [P] [US4] Create session details API route in src/app/api/ccv3/session/[sessionId]/route.ts (GET /api/ccv3/session/{sessionId})
-- [x] T033 [US4] Create send message API route in src/app/api/ccv3/send-message/route.ts (POST /api/ccv3/send-message)
-- [x] T034 [US4] Create delete session API route in src/app/api/ccv3/session/[sessionId]/route.ts (DELETE /api/ccv3/session/{sessionId})
+- [x] T031 [P] [US4] Create session list API route in src/app/api/conversationss/route.ts (GET /api/conversationss)
+- [x] T032 [P] [US4] Create session details API route in src/app/api/conversations/[sessionId]/route.ts (GET /api/conversations/{sessionId})
+- [x] T033 [US4] Create send message API route in src/app/api/conversations/ID/messages/route.ts (POST /api/conversations/ID/messages)
+- [x] T034 [US4] Create delete session API route in src/app/api/conversations/[sessionId]/route.ts (DELETE /api/conversations/{sessionId})
 - [x] T035 [US4] Implement message history tracking in src/lib/ccv3/session-manager.ts (addMessage, getHistory, compressHistory)
 - [x] T036 [US4] Add comprehensive session metadata in src/lib/ccv3/session-manager.ts (trackTokenUsage, trackLorebookActivations, updateStats)
 - [x] T037 [US4] Create session recovery logic in src/lib/ccv3/session-manager.ts (recoverSession, validateSession, handleExpiry)
@@ -156,7 +156,7 @@
 
 - [x] T044 [P] Add comprehensive error handling in all CCV3 modules (handleValidationErrors, handleApiErrors, userFriendlyMessages)
 - [x] T045 [P] Add logging throughout CCV3 system (characterLoading, lorebookMatching, sessionOperations, performanceMetrics)
-- [x] T046 [P] Create CCV3 API documentation in src/app/api/ccv3/README.md
+- [x] T046 [P] Create CCV3 API documentation in src/app/api/README.md
 - [x] T047 [P] Add environment configuration in .env.example (CCV3 settings, token limits, performance options)
 - [x] T048 Run quickstart.md validation - test elder-sage character example end-to-end
 - [x] T049 Create example character cards in /cards/ directory (additional examples beyond elder-sage.json)

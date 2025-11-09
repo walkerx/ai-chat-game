@@ -18,7 +18,7 @@ export type {
   ServiceResponse,
   CharacterSummary,
   CharacterDetail,
-  SessionSummary,
+  ConversationSummary,
   CreateSessionRequest,
   SendMessageRequest,
   SendMessageResponse,

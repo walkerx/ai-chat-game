@@ -107,7 +107,7 @@ Save as `/cards/elder-sage.json`
 **API Call:**
 
 ```bash
-curl -X POST http://localhost:3000/api/ccv3/create-session \
+curl -X POST http://localhost:3000/api/conversations \
   -H "Content-Type: application/json" \
   -d '{
     "characterId": "elder-sage",
@@ -159,7 +159,7 @@ curl -X POST http://localhost:3000/api/ccv3/create-session \
 **API Call:**
 
 ```bash
-curl -X POST http://localhost:3000/api/ccv3/send-message \
+curl -X POST http://localhost:3000/api/conversations/ID/messages \
   -H "Content-Type: application/json" \
   -d '{
     "sessionId": "sess_20231108_abc123",
@@ -297,18 +297,18 @@ const sessionData = await sessionManager.getSession(session.id);
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/api/ccv3/characters` | List all characters |
-| GET | `/api/ccv3/characters/{id}` | Get character details |
+| GET | `/api/characters` | List all characters |
+| GET | `/api/characters/{id}` | Get character details |
 
 ### Session Endpoints
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| POST | `/api/ccv3/create-session` | Create new session |
-| GET | `/api/ccv3/sessions` | List user sessions |
-| GET | `/api/ccv3/session/{id}` | Get session details |
-| POST | `/api/ccv3/send-message` | Send message |
-| DELETE | `/api/ccv3/session/{id}` | Delete session |
+| POST | `/api/conversations` | Create new session |
+| GET | `/api/conversationss` | List user sessions |
+| GET | `/api/conversations/{id}` | Get session details |
+| POST | `/api/conversations/ID/messages` | Send message |
+| DELETE | `/api/conversations/{id}` | Delete session |
 
 ## Best Practices
 
@@ -409,7 +409,7 @@ If migrating from game engine CCV3 adapter:
 1. **Remove adapter conversion** - Use CCV3 native format directly
 2. **Update response handling** - Expect plain text, not game choices
 3. **Add lorebook integration** - Enable character book for knowledge
-4. **Update API calls** - Use `/api/ccv3/*` endpoints
+4. **Update API calls** - Use `/api/*` endpoints
 5. **Test thoroughly** - Verify character behavior matches expectations
 
 ## Troubleshooting
@@ -418,10 +418,10 @@ If migrating from game engine CCV3 adapter:
 
 ```bash
 # Check session status
-curl /api/ccv3/session/{sessionId}
+curl /api/conversations/{sessionId}
 
 # Verify character exists
-curl /api/ccv3/characters/{characterId}
+curl /api/characters/{characterId}
 ```
 
 ### Lorebook Not Activating

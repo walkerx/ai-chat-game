@@ -61,7 +61,7 @@ You'll see:
 ### List Available Characters
 
 ```typescript
-const response = await fetch('/api/ccv3/characters');
+const response = await fetch('/api/characters');
 const data = await response.json();
 
 data.characters.forEach(character => {
@@ -88,7 +88,7 @@ data.characters.forEach(character => {
 ### Create a New Chat Session
 
 ```typescript
-const response = await fetch('/api/ccv3/create-session', {
+const response = await fetch('/api/conversations', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({
@@ -98,46 +98,45 @@ const response = await fetch('/api/ccv3/create-session', {
   })
 });
 
-const session = await response.json();
-console.log(`Session ID: ${session.id}`);
+const conversation = await response.json();
+console.log(`Conversation ID: ${conversation.id}`);
 ```
 
 ### Send a Message
 
 ```typescript
-const response = await fetch('/api/ccv3/send-message', {
+const response = await fetch('/api/conversations/conversation-id/messages', {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({
-    sessionId: 'session-id',
     message: 'Hello, how are you?'
   })
 });
 
 const result = await response.json();
-console.log(`Character: ${result.response.message.content}`);
-console.log(`Lorebook references: ${result.response.metadata.lorebookActivated}`);
+console.log(`Character: ${result.message.content}`);
+console.log(`Lorebook references: ${result.metadata?.lorebookActivated}`);
 ```
 
-### Get Session Details
+### Get Conversation Details
 
 ```typescript
-const response = await fetch('/api/ccv3/session/session-id');
-const session = await response.json();
+const response = await fetch('/api/conversations/conversation-id');
+const conversation = await response.json();
 
-console.log(`Character: ${session.character.name}`);
-console.log(`Total messages: ${session.metadata.totalMessages}`);
-console.log(`Token usage: ${session.metadata.tokenUsage}`);
+console.log(`Character: ${conversation.characterName}`);
+console.log(`Total messages: ${conversation.totalMessages}`);
+console.log(`Status: ${conversation.status}`);
 ```
 
-### List User Sessions
+### List User Conversations
 
 ```typescript
-const response = await fetch('/api/ccv3/sessions?userId=user-123');
+const response = await fetch('/api/conversations?userId=user-123');
 const data = await response.json();
 
-data.sessions.forEach(session => {
-  console.log(`${session.characterName}: ${session.lastMessage}`);
+data.conversations.forEach(conversation => {
+  console.log(`${conversation.characterName}: ${conversation.lastMessage}`);
 });
 ```
 
@@ -270,45 +269,44 @@ Avoid: "There are many different types of dragons in the world, and they are int
 
 ### Character Not Responding
 
-**Check session status:**
+**Check conversation status:**
 ```typescript
-const response = await fetch('/api/ccv3/session/session-id');
-const session = await response.json();
+const response = await fetch('/api/conversations/conversation-id');
+const conversation = await response.json();
 
-if (session.status !== 'active') {
-  console.log(`Session status: ${session.status}`);
+if (conversation.status !== 'active') {
+  console.log(`Conversation status: ${conversation.status}`);
 }
 ```
 
-**Session states:**
+**Conversation states:**
 - `active`: Normal operation
 - `paused`: Manually paused
-- `completed`: Finished
-- `failed`: Error state
+- `expired`: 30 days of inactivity
 
-### "Session Not Found" Error
+### "Conversation Not Found" Error
 
 **Possible causes:**
-1. Session ID is incorrect
-2. Session expired (30 days of inactivity)
+1. Conversation ID is incorrect
+2. Conversation expired (30 days of inactivity)
 3. Server restart (development mode)
 
 **Solution:**
-- Create a new session
-- Check session list for active sessions
+- Create a new conversation
+- Check conversation list for active conversations
 
-### Session Expired (410 Error)
+### Conversation Expired (410 Error)
 
 ```
 {
-  "error": "Session expired",
-  "message": "This session has expired due to inactivity",
+  "error": "Conversation expired",
+  "message": "This conversation has expired due to inactivity",
   "lastActiveAt": "2024-01-15T10:30:00.000Z",
   "expiredAt": "2024-02-14T10:30:00.000Z"
 }
 ```
 
-**Solution:** Create a new session. Expired sessions cannot be recovered.
+**Solution:** Create a new conversation. Expired conversations cannot be recovered.
 
 ### Lorebook Not Activating
 
@@ -351,26 +349,25 @@ entries.forEach(entry => {
 
 ## Advanced Usage
 
-### Session Metadata
+### Conversation Metadata
 
 Track conversation analytics:
 ```typescript
-const session = await fetch('/api/ccv3/session/session-id').then(r => r.json());
+const conversation = await fetch('/api/conversations/conversation-id').then(r => r.json());
 
 console.log({
-  totalMessages: session.metadata.totalMessages,
-  tokenUsage: session.metadata.tokenUsage,
-  lorebookInjections: session.metadata.lorebookInjectionCount,
-  firstGreetingSent: session.metadata.firstGreetingSent
+  totalMessages: conversation.totalMessages,
+  status: conversation.status,
+  lastActiveAt: conversation.lastActiveAt
 });
 ```
 
 ### Custom User IDs
 
-Organize sessions by user:
+Organize conversations by user:
 ```typescript
-// Create session with user ID
-await fetch('/api/ccv3/create-session', {
+// Create conversation with user ID
+await fetch('/api/conversations', {
   method: 'POST',
   body: JSON.stringify({
     characterId: 'character-id',
@@ -379,8 +376,8 @@ await fetch('/api/ccv3/create-session', {
   })
 });
 
-// List sessions for specific user
-const sessions = await fetch('/api/ccv3/sessions?userId=user-123');
+// List conversations for specific user
+const conversations = await fetch('/api/conversations?userId=user-123');
 ```
 
 ### Context Compression
@@ -401,20 +398,20 @@ const sessions = await fetch('/api/ccv3/sessions?userId=user-123');
 
 **Robust client code:**
 ```typescript
-async function sendMessage(sessionId, message) {
+async function sendMessage(conversationId, message) {
   try {
-    const response = await fetch('/api/ccv3/send-message', {
+    const response = await fetch(`/api/conversations/${conversationId}/messages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId, message })
+      body: JSON.stringify({ message })
     });
 
     if (response.status === 404) {
-      throw new Error('Session not found. Please refresh the page.');
+      throw new Error('Conversation not found. Please refresh the page.');
     }
 
     if (response.status === 410) {
-      throw new Error('Session expired. Please start a new chat.');
+      throw new Error('Conversation expired. Please start a new chat.');
     }
 
     if (!response.ok) {
@@ -422,7 +419,7 @@ async function sendMessage(sessionId, message) {
     }
 
     const result = await response.json();
-    return result.response.message;
+    return result.message;
 
   } catch (error) {
     console.error('Failed to send message:', error);
@@ -444,10 +441,10 @@ async function sendMessage(sessionId, message) {
 - Remove unused entries
 - Use `constant: true` sparingly
 
-### 3. Session Management
-- Close old sessions to free memory
+### 3. Conversation Management
+- Close old conversations to free memory
 - Use meaningful user IDs for organization
-- Check session list periodically
+- Check conversation list periodically
 
 ### 4. Rate Limiting
 - Avoid rapid-fire messaging
@@ -461,7 +458,7 @@ async function sendMessage(sessionId, message) {
 ```tsx
 import { useState, useEffect } from 'react';
 
-export function CharacterChat({ sessionId }) {
+export function CharacterChat({ conversationId }) {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
@@ -475,14 +472,14 @@ export function CharacterChat({ sessionId }) {
     setInput('');
 
     try {
-      const response = await fetch('/api/ccv3/send-message', {
+      const response = await fetch(`/api/conversations/${conversationId}/messages`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sessionId, message: input })
+        body: JSON.stringify({ message: input })
       });
 
       const result = await response.json();
-      setMessages(prev => [...prev, result.response.message]);
+      setMessages(prev => [...prev, result.message]);
 
     } catch (error) {
       console.error('Error:', error);
@@ -525,13 +522,13 @@ import { NextRequest, NextResponse } from 'next/server';
 
 export async function POST(request: NextRequest) {
   try {
-    const { sessionId, message } = await request.json();
+    const { conversationId, message } = await request.json();
 
-    // Forward to CCV3 API
-    const response = await fetch(`${process.env.BASE_URL}/api/ccv3/send-message`, {
+    // Forward to conversation API
+    const response = await fetch(`${process.env.BASE_URL}/api/conversations/${conversationId}/messages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ sessionId, message })
+      body: JSON.stringify({ message })
     });
 
     const data = await response.json();
@@ -551,17 +548,17 @@ export async function POST(request: NextRequest) {
 **Q: Can I create custom characters?**
 A: Yes! Add JSON character cards to the `/cards` directory. Follow the CCV3 format shown above.
 
-**Q: How long do sessions last?**
-A: Sessions expire after 30 days of inactivity. Active sessions persist until expiry or manual deletion.
+**Q: How long do conversations last?**
+A: Conversations expire after 30 days of inactivity. Active conversations persist until expiry or manual deletion.
 
 **Q: Can multiple users share a character?**
-A: Yes, each user maintains independent sessions. Same character, separate conversations.
+A: Yes, each user maintains independent conversations. Same character, separate chats.
 
 **Q: What's the maximum conversation length?**
 A: The system uses context compression to support arbitrarily long conversations. Practically, 1000+ messages.
 
 **Q: Can I export chat history?**
-A: Not currently, but you can access all messages through the session API.
+A: Not currently, but you can access all messages through the conversation API.
 
 **Q: How is lorebook matching algorithm works?**
 A: Keywords are matched case-insensitively against message content. Up to 3 most relevant entries are selected, considering constant priority, relevance score, and insertion order.
@@ -577,8 +574,8 @@ A: Currently OpenAI GPT-4. Anthropic Claude can be added through the AI provider
 For issues, feature requests, or questions:
 1. Check the troubleshooting section above
 2. Review the API documentation
-3. Examine the source code in `/src/lib/ccv3-chat.ts`
-4. Check the task tracking in `/specs/002-ccv3-character-chat/tasks.md`
+3. Examine the source code in `/src/lib/ccv3/`
+4. Check the implementation in `/src/app/api/conversations/`
 
 ## Changelog
 
