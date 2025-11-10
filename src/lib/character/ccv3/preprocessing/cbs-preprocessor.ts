@@ -160,7 +160,7 @@ export class CBSPreprocessor {
           return marker;
         }
         // Split by comma, then URL-encode each value to preserve spaces and special characters
-        const valuesList = cleanValues.split(',').map(v => encodeURIComponent(v.trim()));
+        const valuesList = cleanValues.split(',').map((v: string) => encodeURIComponent(v.trim()));
         const marker = `__RANDOM_${valuesList.join('_')}__`;
         markers.push(marker);
         return marker;
@@ -194,7 +194,7 @@ export class CBSPreprocessor {
           return marker;
         }
         // Split by comma, then URL-encode each value to preserve spaces and special characters
-        const valuesList = cleanValues.split(',').map(v => encodeURIComponent(v.trim()));
+        const valuesList = cleanValues.split(',').map((v: string) => encodeURIComponent(v.trim()));
         const marker = `__PICK_${valuesList.join('_')}__`;
         markers.push(marker);
         return marker;

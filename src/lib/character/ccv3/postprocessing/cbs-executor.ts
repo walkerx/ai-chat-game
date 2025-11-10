@@ -108,7 +108,7 @@ export class CBSPostprocessor {
     return text.replace(/__RANDOM_([^_]+(?:_[^_]+)*)__/g, (match, values) => {
       try {
         // Parse values: "A_B_C" → ["A", "B", "C"], then decode URL encoding
-        const list = values.split('_').filter((v: string) => v.length > 0).map(v => decodeURIComponent(v));
+        const list = values.split('_').filter((v: string) => v.length > 0).map((v: string) => decodeURIComponent(v));
 
         if (list.length === 0) {
           this.executedFunctions.push('random:empty');
@@ -144,7 +144,7 @@ export class CBSPostprocessor {
     return text.replace(/__PICK_([^_]+(?:_[^_]+)*)__/g, (match, values) => {
       try {
         // Parse values: "A_B_C" → ["A", "B", "C"], then decode URL encoding
-        const list = values.split('_').filter((v: string) => v.length > 0).map(v => decodeURIComponent(v));
+        const list = values.split('_').filter((v: string) => v.length > 0).map((v: string) => decodeURIComponent(v));
 
         if (list.length === 0) {
           this.executedFunctions.push('pick:empty');

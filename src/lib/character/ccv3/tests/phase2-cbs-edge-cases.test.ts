@@ -24,9 +24,10 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         tags: [],
         data: {
           name: 'Test',
+          tags: [],
           system_prompt: 'Say: {{random:}}',
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const result = await renderer.renderCharacterCard(character, {
         user: { name: 'User' },
@@ -45,9 +46,10 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         tags: [],
         data: {
           name: 'Test',
+          tags: [],
           system_prompt: 'Say: {{random:Hello}}',
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const result = await renderer.renderCharacterCard(character, {
         user: { name: 'User' },
@@ -65,9 +67,10 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         tags: [],
         data: {
           name: 'Test',
+          tags: [],
           system_prompt: 'Say: {{random:Hello,World!,@#$%,café}}',
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const result = await renderer.renderCharacterCard(character, {
         user: { name: 'User' },
@@ -86,9 +89,10 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         tags: [],
         data: {
           name: 'Test',
+          tags: [],
           system_prompt: 'Say: {{random:你好,世界,🗾,🔥,💫}}',
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const result = await renderer.renderCharacterCard(character, {
         user: { name: 'User' },
@@ -108,9 +112,10 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         tags: [],
         data: {
           name: 'Test',
+          tags: [],
           system_prompt: 'Say: {{random:Hello World,Foo Bar,Baz Qux}}',
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const result = await renderer.renderCharacterCard(character, {
         user: { name: 'User' },
@@ -130,9 +135,10 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         tags: [],
         data: {
           name: 'Test',
+          tags: [],
           system_prompt: `Say: {{random:${manyValues}}}`,
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const result = await renderer.renderCharacterCard(character, {
         user: { name: 'User' },
@@ -152,9 +158,10 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         tags: [],
         data: {
           name: 'Test',
+          tags: [],
           system_prompt: 'Say: {{pick:}}',
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const result = await renderer.renderCharacterCard(character, {
         user: { name: 'User' },
@@ -173,9 +180,10 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         tags: [],
         data: {
           name: 'Test',
+          tags: [],
           system_prompt: 'Say: {{pick:A,B,C,D,E,F,G,H,I,J}}',
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const results = await Promise.all(
         Array.from({ length: 5 }, () =>
@@ -200,9 +208,10 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         tags: [],
         data: {
           name: 'Test',
+          tags: [],
           system_prompt: 'Say: {{pick:A,B,C,D,E}}',
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const results = await Promise.all(
         [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(turn =>
@@ -225,9 +234,10 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         tags: [],
         data: {
           name: 'Test',
+          tags: [],
           system_prompt: 'Say: {{pick:Hello,World!,@#$%}}',
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const result = await renderer.renderCharacterCard(character, {
         user: { name: 'User' },
@@ -245,9 +255,10 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         tags: [],
         data: {
           name: 'Test',
+          tags: [],
           system_prompt: 'Say: {{pick:A,B,C}}',
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const result = await renderer.renderCharacterCard(character, {
         user: { name: 'User' },
@@ -265,9 +276,10 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         tags: [],
         data: {
           name: 'Test',
+          tags: [],
           system_prompt: 'Say: {{pick:A,B,C}}',
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const result = await renderer.renderCharacterCard(character, {
         user: { name: 'User' },
@@ -296,10 +308,11 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
           spec_version: '3.0',
         tags: [],
           data: {
-            name: 'Test',
-            system_prompt: `Roll: {{roll:${notation}}}`,
+          name: 'Test',
+          tags: [],
+          system_prompt: `Roll: {{roll:${notation}}}`,
           }
-        } as CCV3CharacterCard;
+        } as unknown as CCV3CharacterCard;
 
         const result = await renderer.renderCharacterCard(character, {
           user: { name: 'User' },
@@ -308,7 +321,7 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
 
         expect(result.success).toBe(true);
         expect(result.prompt).toContain('Roll: ');
-        const match = result.prompt.match(/Roll: (\d+)/);
+        const match = result.prompt!.match(/Roll: (\d+)/);
         expect(match).toBeTruthy();
         if (match) {
           const value = parseInt(match[1], 10);
@@ -327,9 +340,10 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         tags: [],
         data: {
           name: 'Test',
+          tags: [],
           system_prompt: 'Roll: {{roll:invalid}}',
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const result = await renderer.renderCharacterCard(character, {
         user: { name: 'User' },
@@ -348,9 +362,10 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         tags: [],
         data: {
           name: 'Test',
+          tags: [],
           system_prompt: 'Roll: {{roll:d1}}',
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const result = await renderer.renderCharacterCard(character, {
         user: { name: 'User' },
@@ -368,9 +383,10 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         tags: [],
         data: {
           name: 'Test',
+          tags: [],
           system_prompt: 'Roll: {{roll:100d6}}',
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const result = await renderer.renderCharacterCard(character, {
         user: { name: 'User' },
@@ -378,7 +394,7 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
       });
 
       expect(result.success).toBe(true);
-      const match = result.prompt.match(/Roll: (\d+)/);
+      const match = result.prompt!.match(/Roll: (\d+)/);
       expect(match).toBeTruthy();
       if (match) {
         const value = parseInt(match[1], 10);
@@ -394,9 +410,10 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         tags: [],
         data: {
           name: 'Test',
+          tags: [],
           system_prompt: 'Roll: {{roll: 2 d 6 }}',
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const result = await renderer.renderCharacterCard(character, {
         user: { name: 'User' },
@@ -416,9 +433,10 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         tags: [],
         data: {
           name: 'Test',
+          tags: [],
           system_prompt: 'Hello{{// this is a comment}}World',
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const result = await renderer.renderCharacterCard(character, {
         user: { name: 'User' },
@@ -436,9 +454,10 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         tags: [],
         data: {
           name: 'Test',
+          tags: [],
           system_prompt: 'Hello{{comment: this is a comment}}World',
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const result = await renderer.renderCharacterCard(character, {
         user: { name: 'User' },
@@ -456,9 +475,10 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         tags: [],
         data: {
           name: 'Test',
+          tags: [],
           system_prompt: 'A{{//comment1}}B{{//comment2}}C{{comment:comment3}}D',
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const result = await renderer.renderCharacterCard(character, {
         user: { name: 'User' },
@@ -476,9 +496,10 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         tags: [],
         data: {
           name: 'Test',
+          tags: [],
           system_prompt: 'Hello{{// comment @#$%^&*()}}World',
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const result = await renderer.renderCharacterCard(character, {
         user: { name: 'User' },
@@ -498,12 +519,13 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         tags: [],
         data: {
           name: 'Eleanor',
+          description: '',
           system_prompt: 'Hello {{user}}!',
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const result = await renderer.renderCharacterCard(character, {
-        user: {},
+        user: { name: 'User' },
         turnCount: 1
       });
 
@@ -518,9 +540,10 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         tags: [],
         data: {
           name: 'Eleanor',
+          description: '',
           system_prompt: 'Say {{<custom>}}',
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const result = await renderer.renderCharacterCard(character, {
         user: { name: 'User' },
@@ -540,9 +563,10 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         tags: [],
         data: {
           name: 'Eleanor the Wise',
+          description: '',
           system_prompt: 'I am {{char}}',
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const result = await renderer.renderCharacterCard(character, {
         user: { name: 'User' },
@@ -561,9 +585,10 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         data: {
           name: '艾莉诺',
           nickname: '智者',
+          description: '',
           system_prompt: 'I am {{char}}. User: {{user}}',
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const result = await renderer.renderCharacterCard(character, {
         user: { name: '用户' },
@@ -584,9 +609,10 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         tags: [],
         data: {
           name: 'Eleanor',
+          description: '',
           system_prompt: '{{random:Hello,Hi,Greetings}} {{user}}! Roll: {{roll:1d20}}',
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const result = await renderer.renderCharacterCard(character, {
         user: { name: 'Alex' },
@@ -604,11 +630,12 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         tags: [],
         data: {
           name: 'Eleanor',
+          description: '',
           system_prompt: 'System: {{char}} says {{random:A,B}}',
           personality: 'Personality: {{user}} meets {{char}}',
           scenario: 'Scenario: {{roll:1d6}} events occur',
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const result = await renderer.renderCharacterCard(character, {
         user: { name: 'Alex' },
@@ -630,9 +657,10 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         tags: [],
         data: {
           name: 'Test',
+          tags: [],
           system_prompt: 'Say: {{random:A,B',
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const result = await renderer.renderCharacterCard(character, {
         user: { name: 'User' },
@@ -651,9 +679,10 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         tags: [],
         data: {
           name: 'Test',
+          tags: [],
           system_prompt: 'Say: {{random:Hello {{user}}, World}}',
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const result = await renderer.renderCharacterCard(character, {
         user: { name: 'User' },
@@ -674,9 +703,10 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         tags: [],
         data: {
           name: 'Test',
+          tags: [],
           system_prompt: '{{random:A,B}}{{pick:C,D}}{{roll:1d6}}',
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const result = await renderer.renderCharacterCard(character, {
         user: { name: 'User' },
@@ -695,9 +725,10 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
         tags: [],
         data: {
           name: 'Test',
+          tags: [],
           system_prompt: '{{random:A,B,C}}',
         }
-      } as CCV3CharacterCard;
+      } as unknown as CCV3CharacterCard;
 
       const result = await renderer.renderCharacterCard(character, {
         user: { name: 'User' },

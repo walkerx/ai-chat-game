@@ -6,6 +6,8 @@ import * as Sentry from "@sentry/nextjs";
 
 Sentry.init({
   dsn: "https://93eb60965a09e909666b69ba3d3a7350@o4510334636589056.ingest.us.sentry.io/4510335123914752",
+  
+  // tunnel: "/tunnel", 
 
   // Add optional integrations for additional features
   integrations: [

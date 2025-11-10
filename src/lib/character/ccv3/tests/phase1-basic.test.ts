@@ -91,6 +91,8 @@ describe('CCV3PromptRenderer - Phase 1 Basic Tests', () => {
         ...testCharacter,
         data: {
           ...testCharacter.data,
+          // Use ONLY pick function, no random function
+          personality: '{{pick:Hello,Greetings,Welcome}}',
           scenario: 'In an ancient library. The wizard says: "{{pick:Hello,Greetings,Welcome}}"'
         }
       };
@@ -126,8 +128,9 @@ describe('CCV3PromptRenderer - Phase 1 Basic Tests', () => {
       });
 
       expect(result.success).toBe(true);
+
       // Should contain a number between 2 and 12
-      const rollMatch = result.prompt?.match(/roll for power: (\d+)/);
+      const rollMatch = result.prompt?.match(/rolls for power: (\d+)/);
       expect(rollMatch).toBeTruthy();
       if (rollMatch) {
         const rollValue = parseInt(rollMatch[1], 10);
