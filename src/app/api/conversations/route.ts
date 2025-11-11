@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { conversationManager } from '@/lib/conversation';
+import { getSessionManager } from '@/lib/conversation';
 import { characterService, validateCreateSessionRequest } from '@/lib/character';
 import { ConversationSummary } from '@/lib/conversation';
 
@@ -20,7 +20,8 @@ export async function GET(request: NextRequest) {
     const userId = searchParams.get('userId') || 'anonymous';
 
     // Get all sessions from the session manager
-    const allSessions = Array.from((conversationManager as any).sessionStore.values()) as any[];
+    const sessionManager = getSessionManager();
+    const allSessions = Array.from((sessionManager as any).sessionStore.values()) as any[];
 
     // Filter by userId
     const userSessions = allSessions.filter(session => (session as any).userId === userId);
@@ -110,7 +111,8 @@ export async function POST(request: NextRequest) {
     }
 
     // Create session
-    const sessionResult = await conversationManager.createSession(validation.data);
+    const sessionManager = getSessionManager();
+    const sessionResult = await sessionManager.createSession(validation.data);
 
     if (!sessionResult.success || !sessionResult.data) {
       return NextResponse.json(
@@ -125,7 +127,7 @@ export async function POST(request: NextRequest) {
 
     // If character has a first message, add it to the session
     if (characterResult.data.data.first_mes) {
-      const firstMessageResult = await conversationManager.sendFirstMessage(
+      const firstMessageResult = await sessionManager.sendFirstMessage(
         sessionResult.data.id,
         characterResult.data.data.first_mes
       );
@@ -133,11 +135,11 @@ export async function POST(request: NextRequest) {
       if (firstMessageResult.success && firstMessageResult.data) {
         // sendFirstMessage already adds the message to the session
         // Just update the session data to include the new message
-        sessionResult.data = (await conversationManager.getSession(sessionResult.data.id)).data!;
+        sessionResult.data = (await sessionManager.getSession(sessionResult.data.id)).data!;
       }
     } else {
       // Get updated session data
-      sessionResult.data = (await conversationManager.getSession(sessionResult.data.id)).data!;
+      sessionResult.data = (await sessionManager.getSession(sessionResult.data.id)).data!;
     }
 
     const response = {

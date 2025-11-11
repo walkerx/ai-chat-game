@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { conversationManager } from '@/lib/conversation';
+import { getSessionManager } from '@/lib/conversation';
 import { characterService } from '@/lib/character';
 
 interface RouteParams {
@@ -20,7 +20,8 @@ export async function GET(
     const sessionId = params.id;
 
     // Get session from session manager
-    const result = await conversationManager.getSession(sessionId);
+    const sessionManager = getSessionManager();
+    const result = await sessionManager.getSession(sessionId);
 
     if (!result.success || !result.data) {
       return NextResponse.json(
@@ -95,7 +96,8 @@ export async function DELETE(
   try {
     const sessionId = params.id;
 
-    const result = await conversationManager.deleteSession(sessionId);
+    const sessionManager = getSessionManager();
+    const result = await sessionManager.deleteSession(sessionId);
 
     if (!result.success) {
       return NextResponse.json(

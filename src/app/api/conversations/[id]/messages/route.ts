@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { conversationManager } from '@/lib/conversation';
+import { getSessionManager } from '@/lib/conversation';
 import { validateSendMessageRequest } from '@/lib/character/schemas';
 
 /**
@@ -14,7 +14,8 @@ export async function GET(
     const sessionId = params.id;
 
     // Get session from session manager
-    const result = await conversationManager.getSession(sessionId);
+    const sessionManager = getSessionManager();
+    const result = await sessionManager.getSession(sessionId);
 
     if (!result.success || !result.data) {
       return NextResponse.json(
@@ -83,7 +84,8 @@ export async function POST(
     }
 
     // Send message
-    const result = await conversationManager.sendMessage(
+    const sessionManager = getSessionManager();
+    const result = await sessionManager.sendMessage(
       validation.data.sessionId,
       validation.data.message
     );

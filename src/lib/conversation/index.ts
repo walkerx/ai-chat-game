@@ -3,5 +3,5 @@
  * Session persistence and management
  */
 
-export { ConversationManager, conversationManager } from './manager';
+export { ConversationManager, getSessionManager } from './manager';
 export * from './types';
