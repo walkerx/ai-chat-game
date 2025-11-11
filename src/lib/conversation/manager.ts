@@ -1,5 +1,5 @@
 /**
- * CCV3 Native Architecture - Session Manager
+ * CCV3 Native Architecture - Session Manager (Refactored)
  * Session persistence and management using in-memory storage
  */
 
@@ -9,11 +9,13 @@ import { CCV3PromptRenderer, type RenderContext, type RenderOptions } from '@/li
 import { createLorebookUpdater } from '@/lib/character/ccv3/lorebook';
 import { CharacterService } from '@/lib/character/service';
 import { AIProviderFactory } from '@/lib/ai-providers/factory';
-
-// Simplified - no logger needed for core functionality
+import { MessageService } from './message-service';
+import { LorebookService } from './lorebook-service';
+import { PerformanceMonitor } from './performance-monitor';
 
 /**
  * Session Manager for CCV3 native session handling
+ * Refactored for high cohesion and low coupling
  */
 export class ConversationManager {
   private sessionStore: Map<string, CCV3Session> = new Map();
@@ -21,18 +23,10 @@ export class ConversationManager {
   private readonly SESSION_EXPIRY_DAYS = 30;
   private readonly MAX_MESSAGES_BEFORE_COMPRESSION = 100;
 
-  // Performance monitoring (T040)
-  private performanceMetrics = {
-    totalRequests: 0,
-    totalResponseTime: 0,
-    averageResponseTime: 0,
-    minResponseTime: Infinity,
-    maxResponseTime: 0,
-    activeSessions: 0,
-    requestsPerMinute: 0,
-    lastMinuteRequests: [] as number[]
-  };
-  private requestTimestamps: number[] = [];
+  // Specialized services for better organization
+  private messageService = MessageService;
+  private lorebookService = LorebookService;
+  private performanceMonitor = new PerformanceMonitor();
 
   constructor() {
     this.characterService = new CharacterService();
@@ -72,8 +66,13 @@ export class ConversationManager {
         createdAt: now,
         lastActiveAt: now,
         messages: [],
-        lorebookContext: this.createInitialLorebookContext(lorebookEntries, lorebookConfig),
-        metadata: this.createInitialMetadata(),
+        lorebookContext: this.lorebookService.createInitialContext(lorebookEntries, lorebookConfig),
+        metadata: {
+          totalMessages: 0,
+          tokenUsage: 0,
+          lorebookInjectionCount: 0,
+          firstGreetingSent: false,
+        },
       };
 
       // Validate session structure
@@ -249,26 +248,11 @@ export class ConversationManager {
     session.metadata.lorebookInjectionCount += 1;
     session.metadata.lastLorebookMatch = entry.keys.join(', ');
 
-    // Update lorebook context
-    const existingIndex = session.lorebookContext.activeEntries.findIndex(
-      ae => ae.entry.content === entry.content
+    // Use LorebookService to track activation
+    session.lorebookContext = this.lorebookService.updateActivation(
+      session.lorebookContext,
+      [entry]
     );
-
-    if (existingIndex >= 0) {
-      // Update existing activation
-      session.lorebookContext.activeEntries[existingIndex].activationCount += 1;
-      session.lorebookContext.activeEntries[existingIndex].lastActivated = new Date();
-    } else {
-      // Add new activation
-      session.lorebookContext.activeEntries.push({
-        entry,
-        activationCount: 1,
-        lastActivated: new Date(),
-      });
-    }
-
-    session.lorebookContext.activationCount += 1;
-    session.lorebookContext.lastActivatedAt = new Date();
 
     await this.updateSession(session);
     return { success: true, data: session };
@@ -300,12 +284,17 @@ export class ConversationManager {
     totalMessages: number;
   } {
     const sessions = Array.from(this.sessionStore.values());
-    return {
+    const stats = {
       totalSessions: sessions.length,
       activeSessions: sessions.filter(s => s.status === 'active').length,
       expiredSessions: sessions.filter(s => s.status === 'expired').length,
       totalMessages: sessions.reduce((sum, s) => sum + s.messages.length, 0),
     };
+
+    // Update performance monitor
+    this.performanceMonitor.recordSessionStats(stats);
+
+    return stats;
   }
 
   // =============================================================================
@@ -493,83 +482,6 @@ export class ConversationManager {
     };
   }
 
-  // =============================================================================
-  // Concurrent Request Handling (T042)
-  // =============================================================================
-
-  /**
-   * Session-level locks for concurrent request handling (T042)
-   */
-  private sessionLocks = new Map<string, Promise<void>>();
-
-  /**
-   * Execute an operation with a session lock to prevent conflicts (T042)
-   */
-  async withSessionLock<T>(sessionId: string, operation: () => Promise<T>): Promise<T> {
-    // Get or create a lock promise for this session
-    const existingLock = this.sessionLocks.get(sessionId);
-
-    if (existingLock) {
-      // Wait for the existing lock to complete
-      await existingLock;
-    }
-
-    // Create a new lock promise
-    let resolveLock: () => void;
-    const lockPromise = new Promise<void>(resolve => {
-      resolveLock = resolve;
-    });
-
-    this.sessionLocks.set(sessionId, lockPromise);
-
-    try {
-      // Execute the operation
-      return await operation();
-    } finally {
-      // Release the lock
-      this.sessionLocks.delete(sessionId);
-      resolveLock!();
-    }
-  }
-
-  /**
-   * Handle concurrent operations with automatic locking (T042)
-   */
-  async handleConcurrent<T>(sessionId: string, operation: () => Promise<T>): Promise<T> {
-    return this.measureResponseTime(
-      () => this.withSessionLock(sessionId, operation),
-      `concurrent_operation_${sessionId}`
-    );
-  }
-
-  /**
-   * Prevent conflicting session updates (T042)
-   */
-  async safeUpdateSession(sessionId: string, updateFn: (session: CCV3Session) => Promise<void>): Promise<ServiceResponse<CCV3Session>> {
-    return this.handleConcurrent(sessionId, async () => {
-      const result = await this.getSession(sessionId);
-      if (!result.success || !result.data) {
-        return result;
-      }
-
-      const session = result.data;
-      await updateFn(session);
-      return this.updateSession(session);
-    });
-  }
-
-  /**
-   * Get lock status for debugging (T042)
-   */
-  getLockStatus(): {
-    lockedSessions: number;
-    lockedSessionIds: string[];
-  } {
-    return {
-      lockedSessions: this.sessionLocks.size,
-      lockedSessionIds: Array.from(this.sessionLocks.keys())
-    };
-  }
 
   // =============================================================================
   // Private Helper Methods
@@ -583,34 +495,6 @@ export class ConversationManager {
     const dateStr = now.toISOString().slice(0, 10).replace(/-/g, '');
     const randomStr = Math.random().toString(36).substring(2, 8);
     return `sess_${dateStr}_${randomStr}`;
-  }
-
-  /**
-   * Create initial lorebook context
-   */
-  private createInitialLorebookContext(lorebookEntries: any[] = [], lorebookConfig: any = {}): LorebookContext {
-    return {
-      availableEntries: lorebookEntries,
-      activeEntries: [],
-      matchedKeys: [],
-      maxEntries: 3,
-      tokenBudget: lorebookConfig.token_budget || 2000,
-      activationCount: 0,
-      scanDepth: lorebookConfig.scan_depth || 3,
-      recursiveScanning: lorebookConfig.recursive_scanning || false,
-    };
-  }
-
-  /**
-   * Create initial session metadata
-   */
-  private createInitialMetadata(): SessionMetadata {
-    return {
-      totalMessages: 0,
-      tokenUsage: 0,
-      lorebookInjectionCount: 0,
-      firstGreetingSent: false,
-    };
   }
 
   /**
@@ -828,49 +712,14 @@ export class ConversationManager {
       }
     };
 
-    // Step 8: Update session with messages
-    const userMessageObj: ChatMessage = {
-      id: `user_${Date.now()}`,
-      role: 'user',
-      content: userMessage,
-      timestamp: new Date()
-    };
+    // Step 8: Update session with messages using MessageService
+    const userMessageObj = this.messageService.createUserMessage(userMessage);
+    this.messageService.addMessageToSession(session, userMessageObj);
+    this.messageService.addMessageToSession(session, assistantMessage);
 
-    session.messages.push(userMessageObj);
-    session.messages.push(assistantMessage);
-    session.lastActiveAt = new Date();
-    session.metadata.totalMessages += 2;
-    session.metadata.tokenUsage += assistantMessage.metadata?.tokenCount || 0;
-
-    // Update lorebook metadata
+    // Update lorebook using LorebookService
     if (activeLorebook.length > 0) {
-      session.metadata.lorebookInjectionCount = (session.metadata.lorebookInjectionCount || 0) + 1;
-      session.metadata.lastLorebookMatch = activeLorebook[0]?.keys?.join(', ') || 'unknown';
-
-      session.lorebookContext.activationCount += 1;
-      session.lorebookContext.lastActivatedAt = new Date();
-
-      const matchedEntries = session.lorebookContext.activeEntries || [];
-      for (const entry of activeLorebook) {
-        const existingIndex = matchedEntries.findIndex(
-          e => e.entry.content === entry.content
-        );
-
-        if (existingIndex >= 0) {
-          matchedEntries[existingIndex].activationCount += 1;
-          matchedEntries[existingIndex].lastActivated = new Date();
-        } else {
-          matchedEntries.push({
-            entry,
-            activationCount: 1,
-            lastActivated: new Date()
-          });
-        }
-      }
-
-      session.lorebookContext.activeEntries = matchedEntries
-        .sort((a, b) => b.lastActivated.getTime() - a.lastActivated.getTime())
-        .slice(0, 10);
+      this.lorebookService.trackActivation(session, activeLorebook);
     }
 
     // Save session
@@ -1241,7 +1090,12 @@ export class ConversationManager {
 
       // Check metadata integrity
       if (!session.metadata) {
-        session.metadata = this.createInitialMetadata();
+        session.metadata = {
+          totalMessages: 0,
+          tokenUsage: 0,
+          lorebookInjectionCount: 0,
+          firstGreetingSent: false,
+        };
       } else {
         // Ensure required metadata fields exist
         session.metadata.totalMessages = session.metadata.totalMessages || 0;
@@ -1251,7 +1105,7 @@ export class ConversationManager {
 
       // Check lorebook context
       if (!session.lorebookContext) {
-        session.lorebookContext = this.createInitialLorebookContext();
+        session.lorebookContext = this.lorebookService.createInitialContext([], {});
       }
 
       console.debug({ sessionId: session.id, messageCount: session.messages.length }, 'Session validation passed');
@@ -1304,123 +1158,19 @@ export class ConversationManager {
   // =============================================================================
 
   /**
-   * Measure response time for an operation (T040)
-   */
-  measureResponseTime<T>(operation: () => Promise<T>, operationName: string): Promise<T> {
-    const startTime = performance.now();
-    this.updateRequestCount();
-
-    return (async () => {
-      try {
-        const result = await operation();
-        const endTime = performance.now();
-        const responseTime = endTime - startTime;
-
-        this.recordResponseTime(responseTime);
-
-        console.debug(
-          { operation: operationName, responseTime: responseTime.toFixed(2) },
-          'Operation completed'
-        );
-
-        return result;
-      } catch (error) {
-        const endTime = performance.now();
-        const responseTime = endTime - startTime;
-
-        this.recordResponseTime(responseTime);
-
-        console.error(
-          { operation: operationName, responseTime: responseTime.toFixed(2), error },
-          'Operation failed'
-        );
-
-        throw error;
-      }
-    })();
-  }
-
-  /**
-   * Track performance metrics (T040)
-   */
-  trackMetrics(): {
-    totalRequests: number;
-    averageResponseTime: number;
-    minResponseTime: number;
-    maxResponseTime: number;
-    activeSessions: number;
-    requestsPerMinute: number;
-    uptime: number;
-  } {
-    const now = Date.now();
-    const uptime = now - (this.performanceMetrics as any).startTime || now;
-
-    // Initialize start time if not set
-    if (!(this.performanceMetrics as any).startTime) {
-      (this.performanceMetrics as any).startTime = now;
-    }
-
-    // Update active sessions count
-    this.performanceMetrics.activeSessions = Array.from(this.sessionStore.values())
-      .filter(s => s.status === 'active').length;
-
-    // Update requests per minute
-    this.updateRequestCount();
-
-    const metrics = {
-      totalRequests: this.performanceMetrics.totalRequests,
-      averageResponseTime: this.performanceMetrics.averageResponseTime,
-      minResponseTime: this.performanceMetrics.minResponseTime === Infinity
-        ? 0
-        : this.performanceMetrics.minResponseTime,
-      maxResponseTime: this.performanceMetrics.maxResponseTime,
-      activeSessions: this.performanceMetrics.activeSessions,
-      requestsPerMinute: this.performanceMetrics.requestsPerMinute,
-      uptime
-    };
-
-    console.info(metrics, 'Performance metrics snapshot');
-
-    return metrics;
-  }
-
-  /**
    * Log performance statistics (T040)
    */
   logPerformance(): void {
-    const metrics = this.trackMetrics();
+    const sessionStats = this.getSessionStats();
+    const report = this.performanceMonitor.generateReport(sessionStats);
 
-    const stats = {
-      requestMetrics: {
-        total: metrics.totalRequests,
-        perMinute: metrics.requestsPerMinute,
-        averageTime: `${metrics.averageResponseTime.toFixed(2)}ms`,
-        minTime: `${metrics.minResponseTime.toFixed(2)}ms`,
-        maxTime: `${metrics.maxResponseTime.toFixed(2)}ms`
-      },
-      sessionMetrics: {
-        active: metrics.activeSessions,
-        total: this.sessionStore.size
-      },
-      uptime: {
-        seconds: (metrics.uptime / 1000).toFixed(2),
-        formatted: this.formatUptime(metrics.uptime)
-      }
-    };
+    console.info(report, '=== CCV3 Session Manager Performance Report ===');
 
-    console.info(stats, '=== CCV3 Session Manager Performance Report ===');
-
-    // Log warnings for performance issues
-    if (metrics.averageResponseTime > 3000) {
-      console.warn({ averageResponseTime: metrics.averageResponseTime }, 'Average response time is high (>3s)');
-    }
-
-    if (metrics.requestsPerMinute > 100) {
-      console.warn({ requestsPerMinute: metrics.requestsPerMinute }, 'High request rate detected (>100/min)');
-    }
-
-    if (metrics.activeSessions > 50) {
-      console.warn({ activeSessions: metrics.activeSessions }, 'High number of active sessions (>50)');
+    // Log warnings from performance monitor
+    if (report.warnings.length > 0) {
+      report.warnings.forEach(warning => {
+        console.warn(warning);
+      });
     }
   }
 
@@ -1428,9 +1178,10 @@ export class ConversationManager {
    * Get performance statistics (for API access)
    */
   getPerformanceStats() {
+    const sessionStats = this.getSessionStats();
     return {
-      ...this.trackMetrics(),
-      sessionStats: this.getSessionStats()
+      ...this.performanceMonitor.getMetrics(sessionStats.activeSessions),
+      sessionStats
     };
   }
 
@@ -1438,70 +1189,14 @@ export class ConversationManager {
    * Reset performance metrics
    */
   resetPerformanceMetrics(): void {
-    this.performanceMetrics = {
-      totalRequests: 0,
-      totalResponseTime: 0,
-      averageResponseTime: 0,
-      minResponseTime: Infinity,
-      maxResponseTime: 0,
-      activeSessions: 0,
-      requestsPerMinute: 0,
-      lastMinuteRequests: []
-    };
-    this.requestTimestamps = [];
+    this.performanceMonitor.reset();
 
     console.info('Performance metrics reset');
   }
 
   // =============================================================================
-  // Private Helper Methods for Performance Monitoring
+  // ConversationManager Factory Pattern
   // =============================================================================
-
-  private recordResponseTime(responseTime: number): void {
-    this.performanceMetrics.totalRequests += 1;
-    this.performanceMetrics.totalResponseTime += responseTime;
-    this.performanceMetrics.averageResponseTime =
-      this.performanceMetrics.totalResponseTime / this.performanceMetrics.totalRequests;
-    this.performanceMetrics.minResponseTime = Math.min(
-      this.performanceMetrics.minResponseTime,
-      responseTime
-    );
-    this.performanceMetrics.maxResponseTime = Math.max(
-      this.performanceMetrics.maxResponseTime,
-      responseTime
-    );
-  }
-
-  private updateRequestCount(): void {
-    const now = Date.now();
-    const oneMinuteAgo = now - 60000;
-
-    // Add current timestamp
-    this.requestTimestamps.push(now);
-
-    // Remove old timestamps
-    this.requestTimestamps = this.requestTimestamps.filter(t => t > oneMinuteAgo);
-
-    // Calculate requests per minute
-    this.performanceMetrics.requestsPerMinute = this.requestTimestamps.length;
-  }
-
-  private formatUptime(uptimeMs: number): string {
-    const seconds = Math.floor(uptimeMs / 1000);
-    const minutes = Math.floor(seconds / 60);
-    const hours = Math.floor(minutes / 60);
-    const days = Math.floor(hours / 24);
-
-    if (days > 0) {
-      return `${days}d ${hours % 24}h ${minutes % 60}m`;
-    } else if (hours > 0) {
-      return `${hours}h ${minutes % 60}m ${seconds % 60}s`;
-    } else if (minutes > 0) {
-      return `${minutes}m ${seconds % 60}s`;
-    } else {
-      return `${seconds}s`;
-    }
-  }
 }
 
 // =============================================================================
