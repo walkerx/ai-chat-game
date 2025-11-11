@@ -31,7 +31,7 @@ describe('Phase 8 - End-to-End Integration Tests', () => {
   let assetManager: AssetManager;
 
   beforeEach(() => {
-    renderer = new CCV3PromptRenderer();
+    renderer = CCV3PromptRenderer.getInstance();
     renderer.clearCache();
     localizationManager = new LocalizationManager();
     charxReader = new CHARXReader();

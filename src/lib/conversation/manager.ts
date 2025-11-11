@@ -3,10 +3,12 @@
  * Session persistence and management using in-memory storage
  */
 
-import { CCV3Session, ChatMessage, LorebookContext, SessionMetadata, ServiceResponse, CreateSessionRequest, CCV3Error, CCV3ErrorCode, LorebookEntry } from './types';
+import { CCV3Session, ChatMessage, LorebookContext, SessionMetadata, ServiceResponse, CreateSessionRequest, LorebookEntry } from './types';
 import { ccv3SessionSchema } from '@/lib/character/schemas';
-import { templateEngine } from '@/lib/character/ccv3/template-engine';
+import { CCV3PromptRenderer, type RenderContext, type RenderOptions } from '@/lib/character/ccv3/renderer';
 import { createLorebookUpdater } from '@/lib/character/ccv3/lorebook';
+import { CharacterService } from '@/lib/character/service';
+import { AIProviderFactory } from '@/lib/ai-providers/factory';
 
 // Simplified - no logger needed for core functionality
 
@@ -15,6 +17,7 @@ import { createLorebookUpdater } from '@/lib/character/ccv3/lorebook';
  */
 export class ConversationManager {
   private sessionStore: Map<string, CCV3Session> = new Map();
+  private characterService: CharacterService;
   private readonly SESSION_EXPIRY_DAYS = 30;
   private readonly MAX_MESSAGES_BEFORE_COMPRESSION = 100;
 
@@ -31,6 +34,10 @@ export class ConversationManager {
   };
   private requestTimestamps: number[] = [];
 
+  constructor() {
+    this.characterService = new CharacterService();
+  }
+
   /**
    * Create a new session
    */
@@ -38,6 +45,24 @@ export class ConversationManager {
     try {
       const sessionId = this.generateSessionId();
       const now = new Date();
+
+      // Load character to get lorebook entries
+      const characterResult = await this.characterService.loadCharacter(request.characterId);
+      if (!characterResult.success || !characterResult.data) {
+        return {
+          success: false,
+          error: {
+            code: 'VALIDATION_ERROR',
+            message: `Character '${request.characterId}' not found`
+          }
+        };
+      }
+
+      const character = characterResult.data;
+
+      // Get lorebook entries from character
+      const lorebookEntries = character.data.character_book?.entries || [];
+      const lorebookConfig = character.data.character_book || {};
 
       const session: CCV3Session = {
         id: sessionId,
@@ -47,7 +72,7 @@ export class ConversationManager {
         createdAt: now,
         lastActiveAt: now,
         messages: [],
-        lorebookContext: this.createInitialLorebookContext(),
+        lorebookContext: this.createInitialLorebookContext(lorebookEntries, lorebookConfig),
         metadata: this.createInitialMetadata(),
       };
 
@@ -563,14 +588,16 @@ export class ConversationManager {
   /**
    * Create initial lorebook context
    */
-  private createInitialLorebookContext(): LorebookContext {
+  private createInitialLorebookContext(lorebookEntries: any[] = [], lorebookConfig: any = {}): LorebookContext {
     return {
-      availableEntries: [],
+      availableEntries: lorebookEntries,
       activeEntries: [],
       matchedKeys: [],
       maxEntries: 3,
-      tokenBudget: 2000,
+      tokenBudget: lorebookConfig.token_budget || 2000,
       activationCount: 0,
+      scanDepth: lorebookConfig.scan_depth || 3,
+      recursiveScanning: lorebookConfig.recursive_scanning || false,
     };
   }
 
@@ -669,28 +696,12 @@ export class ConversationManager {
 
   /**
    * Send a message and get AI response
-   * Integrates with template engine and tracks lorebook activations (T022)
+   * Integrates with CCV3PromptRenderer using Jinja2 template engine
    */
   async sendMessage(sessionId: string, userMessage: string): Promise<ServiceResponse<ChatMessage>> {
-    console.debug({ sessionId, messageLength: userMessage.length }, 'Processing message');
+    console.debug({ sessionId, messageLength: userMessage.length }, 'Processing message with Jinja2 renderer');
 
-    // Use template engine to process the message (includes lorebook integration)
-    const responseResult = await templateEngine.processMessage(sessionId, userMessage);
-
-    if (!responseResult.success || !responseResult.data) {
-      console.error({ sessionId, error: responseResult.error }, 'Failed to process message');
-      return {
-        success: false,
-        error: responseResult.error || {
-          code: 'MESSAGE_PROCESSING_FAILED',
-          message: 'Failed to process message'
-        }
-      };
-    }
-
-    const assistantMessage = responseResult.data;
-
-    // Get session to add messages
+    // Step 1: Get session
     const sessionResult = await this.getSession(sessionId);
     if (!sessionResult.success || !sessionResult.data) {
       return {
@@ -704,68 +715,162 @@ export class ConversationManager {
 
     const session = sessionResult.data;
 
-    // Add user message to session
+    // Step 2: Get character
+    const characterResult = await this.characterService.loadCharacter(session.characterId);
+    if (!characterResult.success || !characterResult.data) {
+      return {
+        success: false,
+        error: {
+          code: 'SESSION_NOT_FOUND',
+          message: `Character ${session.characterId} not found`
+        }
+      };
+    }
+
+    const character = characterResult.data;
+
+    // Step 3: Process lorebook entries
+    const currentMessageHistory = [
+      ...session.messages.map((m: ChatMessage) => `${m.role}: ${m.content}`),
+      `user: ${userMessage}`
+    ];
+
+    const matchingContext = {
+      turnCount: session.metadata?.totalMessages || 0,
+      messageHistory: currentMessageHistory,
+      tokenBudget: 2000,
+      scanDepth: 3,
+      recursiveScanning: false
+    };
+
+    const lorebookUpdater = createLorebookUpdater();
+    const lorebookResult = await lorebookUpdater.update(
+      session.lorebookContext?.availableEntries || [],
+      matchingContext
+    );
+
+    const activeLorebook = lorebookResult.entries.map(e => e.entry);
+
+    // Step 4: Build render context for Jinja2
+    const renderContext: RenderContext = {
+      user: { name: 'User' },
+      turnCount: session.metadata.totalMessages,
+      chatHistory: session.messages,
+      lorebookEntries: activeLorebook,
+      variables: {},
+      activeGreetingIndex: 0,
+      userIconName: 'user'
+    };
+
+    // Step 5: Use CCV3PromptRenderer to render the prompt
+    const renderer = CCV3PromptRenderer.getInstance();
+    const renderOptions: RenderOptions = {
+      useJinja: true,
+      enableCBS: true,
+      enableDecorators: true,
+      maxLorebookEntries: 10,
+      tokenBudget: 2000,
+      legacyMode: false,
+      cacheTemplates: true,
+      parallelProcessing: false
+    };
+
+    let prompt = '';
+    try {
+      const renderResult = await renderer.renderCharacterCard(character, renderContext, renderOptions);
+      if (renderResult.success && renderResult.prompt) {
+        prompt = renderResult.prompt;
+      } else {
+        console.error({ sessionId, error: renderResult.error }, 'Jinja2 rendering failed');
+        return {
+          success: false,
+          error: {
+            code: 'SESSION_NOT_FOUND',
+            message: 'Failed to render character prompt',
+            details: renderResult.error
+          }
+        };
+      }
+    } catch (error) {
+      console.error({ sessionId, error }, 'Error during Jinja2 rendering');
+      return {
+        success: false,
+        error: {
+          code: 'SESSION_EXPIRED',
+          message: error instanceof Error ? error.message : 'Unknown rendering error',
+          details: error
+        }
+      };
+    }
+
+    // Step 6: Call AI provider
+    const provider = AIProviderFactory.create('openai');
+    const aiResponse = await provider.chat({
+      messages: [
+        { role: 'system', content: prompt },
+        { role: 'user', content: userMessage }
+      ],
+      model: 'deepseek-v3-1-250821',
+      temperature: 0.7,
+      maxTokens: 2000,
+      sessionId
+    });
+
+    // Step 7: Create response message
+    const assistantMessage: ChatMessage = {
+      id: `msg_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
+      role: 'assistant',
+      content: aiResponse.content,
+      timestamp: new Date(),
+      metadata: {
+        tokenCount: aiResponse.usage?.total || 0,
+        lorebookReferences: activeLorebook.map(e => e.content.substring(0, 50))
+      }
+    };
+
+    // Step 8: Update session with messages
     const userMessageObj: ChatMessage = {
       id: `user_${Date.now()}`,
       role: 'user',
       content: userMessage,
       timestamp: new Date()
     };
-    session.messages.push(userMessageObj);
 
-    // Add assistant message to session
+    session.messages.push(userMessageObj);
     session.messages.push(assistantMessage);
     session.lastActiveAt = new Date();
-
-    // Track that messages were sent
     session.metadata.totalMessages += 2;
     session.metadata.tokenUsage += assistantMessage.metadata?.tokenCount || 0;
 
-    // Update lorebook metadata in session context
-    if (assistantMessage.metadata?.lorebookReferences) {
+    // Update lorebook metadata
+    if (activeLorebook.length > 0) {
       session.metadata.lorebookInjectionCount = (session.metadata.lorebookInjectionCount || 0) + 1;
-      session.metadata.lastLorebookMatch = assistantMessage.metadata.lorebookReferences[0] || 'unknown';
-    }
+      session.metadata.lastLorebookMatch = activeLorebook[0]?.keys?.join(', ') || 'unknown';
 
-    // Update lorebook context in session
-    if (session.lorebookContext) {
       session.lorebookContext.activationCount += 1;
       session.lorebookContext.lastActivatedAt = new Date();
 
-      // Update active entries if available
-      if (assistantMessage.metadata?.lorebookReferences) {
-        const matchedEntries = session.lorebookContext.activeEntries || [];
-        for (const ref of assistantMessage.metadata.lorebookReferences) {
-          const existingIndex = matchedEntries.findIndex(
-            entry => entry.entry.content.includes(ref.substring(0, 50))
-          );
+      const matchedEntries = session.lorebookContext.activeEntries || [];
+      for (const entry of activeLorebook) {
+        const existingIndex = matchedEntries.findIndex(
+          e => e.entry.content === entry.content
+        );
 
-          if (existingIndex >= 0) {
-            matchedEntries[existingIndex].activationCount += 1;
-            matchedEntries[existingIndex].lastActivated = new Date();
-          } else {
-            // This shouldn't happen with the current implementation,
-            // but we track it anyway for completeness
-            matchedEntries.push({
-              entry: {
-                content: ref,
-                keys: [],
-                enabled: true,
-                insertion_order: 0,
-                use_regex: false,
-                constant: false
-              },
-              activationCount: 1,
-              lastActivated: new Date()
-            });
-          }
+        if (existingIndex >= 0) {
+          matchedEntries[existingIndex].activationCount += 1;
+          matchedEntries[existingIndex].lastActivated = new Date();
+        } else {
+          matchedEntries.push({
+            entry,
+            activationCount: 1,
+            lastActivated: new Date()
+          });
         }
-
-        // Keep only the most recent 10 activations
-        session.lorebookContext.activeEntries = matchedEntries
-          .sort((a, b) => b.lastActivated.getTime() - a.lastActivated.getTime())
-          .slice(0, 10);
       }
+
+      session.lorebookContext.activeEntries = matchedEntries
+        .sort((a, b) => b.lastActivated.getTime() - a.lastActivated.getTime())
+        .slice(0, 10);
     }
 
     // Save session
@@ -776,7 +881,7 @@ export class ConversationManager {
       messageId: assistantMessage.id,
       totalMessages: session.metadata.totalMessages,
       lorebookActivations: session.metadata.lorebookInjectionCount
-    }, 'Message processed successfully');
+    }, 'Message processed successfully with Jinja2 renderer');
 
     return { success: true, data: assistantMessage };
   }

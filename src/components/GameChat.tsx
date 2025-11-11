@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { GameMessage, GameResponse, ChatMessage } from '@/lib/types';
+import { GameMessage, GameResponse } from '@/lib/types';
 
 interface GameChatProps {
   sessionId: string;
@@ -10,7 +10,6 @@ interface GameChatProps {
   isCCV3?: boolean;
   characterName?: string;
   characterPersonality?: string;
-  characterLorebook?: any[];
 }
 
 export function GameChat({
@@ -19,8 +18,7 @@ export function GameChat({
   onBack,
   isCCV3 = false,
   characterName,
-  characterPersonality,
-  characterLorebook
+  characterPersonality
 }: GameChatProps) {
   const [messages, setMessages] = useState<GameMessage[]>([]);
   const [currentInput, setCurrentInput] = useState('');
@@ -40,21 +38,18 @@ export function GameChat({
   }, [messages]);
 
   const loadSession = useCallback(async () => {
-    console.log('开始加载会话:', sessionId);
     try {
       const response = await fetch(`/api/game/session/${sessionId}`);
-      console.log('会话响应状态:', response.status);
       if (response.ok) {
         const session = await response.json();
-        console.log('会话加载成功:', session);
         setMessages(session.history);
         setGameStatus(session.status);
       } else {
         const error = await response.json();
-        console.error('会话加载失败:', error);
+        setError(error.message || 'Failed to load session');
       }
     } catch (err) {
-      console.error('Failed to load session:', err);
+      setError(err instanceof Error ? err.message : 'Failed to load session');
     }
   }, [sessionId]);
 
@@ -124,7 +119,7 @@ export function GameChat({
     await handleSendMessage();
   };
 
-  const handleKeyPress = (e: React.KeyboardEvent) => {
+  const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSendMessage();
@@ -263,7 +258,7 @@ export function GameChat({
             <textarea
               value={currentInput}
               onChange={(e) => setCurrentInput(e.target.value)}
-              onKeyPress={handleKeyPress}
+              onKeyDown={handleKeyDown}
               placeholder={isLoading ? 'AI正在思考中...' : '输入你的行动或对话...'}
               disabled={isLoading}
               className={`flex-1 resize-none ${

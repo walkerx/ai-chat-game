@@ -33,7 +33,7 @@ describe('CCV3PromptRenderer - Phase 1 Basic Tests', () => {
   let renderer: CCV3PromptRenderer;
 
   beforeEach(() => {
-    renderer = new CCV3PromptRenderer();
+    renderer = CCV3PromptRenderer.getInstance();
     // Clear cache before each test to avoid interference
     renderer.clearCache();
   });
@@ -207,7 +207,7 @@ describe('CCV3PromptRenderer - Phase 1 Basic Tests', () => {
       });
 
       const stats = renderer.getCacheStats();
-      expect(stats.entries).toBeGreaterThan(0);
+      expect(stats.templates.size + stats.cbs.size).toBeGreaterThan(0);
     });
 
     it('should clear cache when requested', async () => {
@@ -219,7 +219,7 @@ describe('CCV3PromptRenderer - Phase 1 Basic Tests', () => {
       renderer.clearCache();
 
       const stats = renderer.getCacheStats();
-      expect(stats.entries).toBe(0);
+      expect(stats.templates.size + stats.cbs.size).toBe(0);
     });
   });
 });

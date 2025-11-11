@@ -53,6 +53,8 @@ export interface LorebookContext {
   tokenBudget: number;
   activationCount: number;
   lastActivatedAt?: Date;
+  scanDepth?: number;
+  recursiveScanning?: boolean;
 }
 
 /**

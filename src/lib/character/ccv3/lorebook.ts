@@ -29,6 +29,8 @@ export interface MatchingContext {
   turnCount: number;
   messageHistory: string[];
   tokenBudget?: number;
+  scanDepth?: number;
+  recursiveScanning?: boolean;
 }
 
 export interface MatchingResult {
@@ -53,31 +55,91 @@ export class LorebookMatcher {
   }
 
   match(entry: LorebookEntry, context: MatchingContext): MatchingResult {
-    // 简单的关键词匹配
-    const content = context.messageHistory.slice(-5).join(' ').toLowerCase();
-    const keys = entry.keys.map(k => k.toLowerCase());
+    // Check if entry is enabled
+    if (entry.enabled === false) {
+      return {
+        entry,
+        matches: false,
+        score: 0,
+        tokens: this.estimateTokens(entry.content)
+      };
+    }
+
+    // If constant is true, always match (unless use_regex is true, then ignore constant)
+    if (entry.constant && !entry.use_regex) {
+      const result = {
+        entry,
+        matches: true,
+        score: 1, // Give constant entries a positive score
+        tokens: this.estimateTokens(entry.content)
+      };
+      return result;
+    }
+
+    // Get lorebook context for scan_depth
+    const lorebookContext = context as any;
+    const scanDepth = lorebookContext.scanDepth || 3; // Default scan_depth is 3 per spec
+
+    // Limit messages to scan_depth
+    const messagesToScan = context.messageHistory.slice(-scanDepth);
+    const content = messagesToScan.join(' ');
+
+    // Apply case sensitivity
+    const caseSensitive = (entry as any).case_sensitive;
+    const searchContent = caseSensitive ? content : content.toLowerCase();
+    const keys = (entry.keys || []).map(k => caseSensitive ? k : k.toLowerCase());
+    const secondaryKeys = ((entry as any).secondary_keys || []).map((k: string) =>
+      caseSensitive ? k : k.toLowerCase()
+    );
 
     let matches = false;
     let score = 0;
 
     if (entry.use_regex) {
-      // 简单正则匹配
-      matches = keys.some(key => {
-        try {
-          const regex = new RegExp(key, 'i');
-          return regex.test(content);
-        } catch {
-          return false;
-        }
-      });
+      // Regex matching
+      if (keys.length > 0) {
+        matches = keys.some(key => {
+          try {
+            // For regex, we need to use original content but check case sensitivity
+            const testContent = caseSensitive ? content : content.toLowerCase();
+            const testKey = caseSensitive ? key : key.toLowerCase();
+            const regex = new RegExp(testKey);
+            return regex.test(testContent);
+          } catch {
+            return false;
+          }
+        });
+        // Calculate score based on number of matching regex patterns
+        score = keys.filter(key => {
+          try {
+            const testContent = caseSensitive ? content : content.toLowerCase();
+            const testKey = caseSensitive ? key : key.toLowerCase();
+            const regex = new RegExp(testKey);
+            return regex.test(testContent);
+          } catch {
+            return false;
+          }
+        }).length;
+      }
     } else {
-      // 关键词匹配
-      matches = keys.some(key => content.includes(key));
-    }
+      // String matching
+      if (keys.length > 0) {
+        matches = keys.some(key => searchContent.includes(key));
+        // Calculate score based on number of matching keys
+        score = keys.filter(key => searchContent.includes(key)).length;
+      }
 
-    if (matches) {
-      // 计算匹配得分（匹配关键词数量）
-      score = keys.filter(key => content.includes(key)).length;
+      // Check secondary_keys if selective is true
+      const selective = (entry as any).selective;
+      if (selective && secondaryKeys.length > 0) {
+        // All secondary keys must be present
+        const allSecondaryPresent = secondaryKeys.every((key: string) =>
+          searchContent.includes(key)
+        );
+        if (!allSecondaryPresent) {
+          matches = false;
+        }
+      }
     }
 
     return {

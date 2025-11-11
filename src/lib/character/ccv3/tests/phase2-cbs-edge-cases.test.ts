@@ -12,7 +12,7 @@ describe('CCV3PromptRenderer - Phase 2 CBS Edge Cases', () => {
   let renderer: CCV3PromptRenderer;
 
   beforeEach(() => {
-    renderer = new CCV3PromptRenderer();
+    renderer = CCV3PromptRenderer.getInstance();
     renderer.clearCache();
   });
 
