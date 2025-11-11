@@ -542,32 +542,10 @@ export class CCV3TemplateEngine {
         recursiveScanning: this.config.lorebook.recursiveScanning
       };
 
-      console.log('=== LOREBOOK DEBUG ===', {
-        sessionId,
-        totalMessages: session.messages.length,
-        userMessage,
-        messageHistory: matchingContext.messageHistory,
-        availableEntriesCount: session.lorebookContext?.availableEntries?.length || 0,
-        scanDepth: matchingContext.scanDepth
-      });
-
       const lorebookResult = await this.lorebookProcessor.process(
         session.lorebookContext?.availableEntries || [],
         matchingContext
       );
-
-      console.log('=== LOREBOOK RESULT ===', {
-        sessionId,
-        availableEntries: session.lorebookContext?.availableEntries?.length || 0,
-        matchedEntries: lorebookResult.entries.length,
-        entries: lorebookResult.entries.map(e => ({
-          id: e.id,
-          comment: e.comment,
-          constant: e.constant,
-          use_regex: e.use_regex,
-          keys: e.keys
-        }))
-      });
 
       // Step 4: Compose prompt
       const newMessages = [
@@ -585,14 +563,6 @@ export class CCV3TemplateEngine {
         newMessages,
         lorebookResult.entries
       );
-
-      console.log('=== COMPOSED PROMPT PREVIEW ===', {
-        sessionId,
-        lorebookEntriesCount: lorebookResult.entries.length,
-        promptLength: prompt.length,
-        hasLorebook: prompt.includes('Relevant Knowledge:'),
-        promptPreview: prompt.substring(0, 500)
-      });
 
       // Step 5: Call AI provider
       const aiResponse = await this.orchestrator.processMessage(
