@@ -167,7 +167,7 @@ export interface GameSession {
     totalTurns: number;
     lorebookInjectionCount?: number; // Track total lorebook injections
   };
-  aiProvider: 'openai' | 'anthropic';
+  aiProvider: 'openai';
   ccv3Data?: {
     card: CCV3CharacterCard;
     adapter: any;

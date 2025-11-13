@@ -412,7 +412,7 @@ export class ConversationManager {
    * Auto-expiry monitoring and cleanup (T041)
    */
   startAutoExpiryMonitor(intervalMinutes: number = 60): NodeJS.Timeout {
-    console.info({ intervalMinutes }, 'Starting auto-expiry monitor');
+    
 
     return setInterval(() => {
       const result = this.cleanupExpiredSessions();
@@ -583,7 +583,7 @@ export class ConversationManager {
    * Integrates with CCV3PromptRenderer using Jinja2 template engine
    */
   async sendMessage(sessionId: string, userMessage: string): Promise<ServiceResponse<ChatMessage>> {
-    console.debug({ sessionId, messageLength: userMessage.length }, 'Processing message with Jinja2 renderer');
+    
 
     // Step 1: Get session
     const sessionResult = await this.getSession(sessionId);
@@ -665,7 +665,7 @@ export class ConversationManager {
       if (renderResult.success && renderResult.prompt) {
         prompt = renderResult.prompt;
       } else {
-        console.error({ sessionId, error: renderResult.error }, 'Jinja2 rendering failed');
+        
         return {
           success: false,
           error: {
@@ -676,7 +676,7 @@ export class ConversationManager {
         };
       }
     } catch (error) {
-      console.error({ sessionId, error }, 'Error during Jinja2 rendering');
+      
       return {
         success: false,
         error: {
@@ -758,7 +758,7 @@ export class ConversationManager {
 
       // In MVP, session is already in memory
       // In future, this would save to database
-      console.debug({ sessionId }, 'Session saved to storage');
+      
 
       return { success: true };
     } catch (error) {
@@ -784,7 +784,7 @@ export class ConversationManager {
       const result = await this.getSession(sessionId);
 
       if (result.success && result.data) {
-        console.debug({ sessionId }, 'Session loaded from storage');
+        
       }
 
       return result;
@@ -934,7 +934,7 @@ export class ConversationManager {
     session.metadata.tokenUsage = (session.metadata.tokenUsage || 0) + tokenCount;
     session.lastActiveAt = new Date();
 
-    console.debug({ sessionId, tokenCount, totalUsage: session.metadata.tokenUsage }, 'Tracked token usage');
+    
 
     return Promise.resolve({ success: true });
   }
@@ -985,7 +985,7 @@ export class ConversationManager {
     session.metadata = { ...session.metadata, ...stats };
     session.lastActiveAt = new Date();
 
-    console.debug({ sessionId, updatedStats: stats }, 'Updated session statistics');
+    
 
     return Promise.resolve({ success: true });
   }
@@ -1010,7 +1010,7 @@ export class ConversationManager {
 
       // Check if session needs recovery
       if (session.status !== 'active') {
-        console.info({ sessionId, currentStatus: session.status }, 'Attempting session recovery');
+        
 
         // Reset status to active
         session.status = 'active';
@@ -1032,12 +1032,12 @@ export class ConversationManager {
         // Save recovered session
         await this.saveSession(sessionId);
 
-        console.info({ sessionId }, 'Session recovered successfully');
+        
 
         return { success: true, data: session };
       }
 
-      console.debug({ sessionId }, 'Session does not need recovery');
+      
 
       return { success: true, data: session };
     } catch (error) {
@@ -1108,7 +1108,7 @@ export class ConversationManager {
         session.lorebookContext = this.lorebookService.createInitialContext([], {});
       }
 
-      console.debug({ sessionId: session.id, messageCount: session.messages.length }, 'Session validation passed');
+      
 
       return { success: true };
     } catch (error) {
@@ -1144,7 +1144,7 @@ export class ConversationManager {
       session.status = 'expired';
       session.lastActiveAt = new Date();
 
-      console.info({ sessionId, lastActive: session.lastActiveAt }, 'Session expired');
+      
 
       // Optionally delete expired session
       // await this.deleteSession(sessionId);
@@ -1164,12 +1164,12 @@ export class ConversationManager {
     const sessionStats = this.getSessionStats();
     const report = this.performanceMonitor.generateReport(sessionStats);
 
-    console.info(report, '=== CCV3 Session Manager Performance Report ===');
+    
 
     // Log warnings from performance monitor
     if (report.warnings.length > 0) {
       report.warnings.forEach(warning => {
-        console.warn(warning);
+        
       });
     }
   }
@@ -1191,7 +1191,7 @@ export class ConversationManager {
   resetPerformanceMetrics(): void {
     this.performanceMonitor.reset();
 
-    console.info('Performance metrics reset');
+    
   }
 
   // =============================================================================
@@ -1218,7 +1218,7 @@ export function getSessionManager(): ConversationManager {
   if (!globalThis[GLOBAL_CONVERSATION_MANAGER_KEY]) {
     // @ts-ignore - globalThis type extension
     globalThis[GLOBAL_CONVERSATION_MANAGER_KEY] = new ConversationManager();
-    console.info('Created new ConversationManager instance and stored in globalThis');
+    
   }
   // @ts-ignore - globalThis type extension
   const instance = globalThis[GLOBAL_CONVERSATION_MANAGER_KEY] as ConversationManager;

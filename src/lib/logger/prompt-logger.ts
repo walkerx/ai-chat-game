@@ -39,18 +39,10 @@ export class PromptLogger {
       const logLine = this.formatLogEntry(entry);
       await fs.promises.appendFile(this.logFilePath, logLine + '\n', 'utf8');
 
-      console.log(
-        `AI ${entry.provider} - ${entry.model} (${entry.response?.usage?.total_tokens || 0} tokens)`,
-        {
-          sessionId: entry.sessionId,
-          messageId: entry.messageId,
-          model: entry.model,
-          tokenCount: entry.response?.usage?.total_tokens || 0,
-        }
-      );
+      // Console logging removed
 
     } catch (error) {
-      console.error('Failed to write prompt log:', error);
+      // Error logging temporarily removed
     }
   }
 
@@ -62,21 +54,10 @@ export class PromptLogger {
       const logLines = entries.map(entry => this.formatLogEntry(entry)).join('\n') + '\n';
       await fs.promises.appendFile(this.logFilePath, logLines, 'utf8');
 
-      // 批量记录到控制台
-      entries.forEach(entry => {
-        console.log(
-          `AI ${entry.provider} - ${entry.model} (${entry.response?.usage?.total_tokens || 0} tokens)`,
-          {
-            sessionId: entry.sessionId,
-            messageId: entry.messageId,
-            model: entry.model,
-            tokenCount: entry.response?.usage?.total_tokens || 0,
-          }
-        );
-      });
+      // Console batch logging removed
 
     } catch (error) {
-      console.error('Failed to write prompt logs:', error);
+      // Error logging temporarily removed
     }
   }
 
@@ -138,7 +119,7 @@ export class PromptLogger {
     try {
       await fs.promises.writeFile(this.logFilePath, '', 'utf8');
     } catch (error) {
-      console.error('Failed to clear prompt log:', error);
+      // Error logging temporarily removed
       throw error;
     }
   }
@@ -162,7 +143,7 @@ export class PromptLogger {
       const startIndex = Math.max(0, lines.length - count * 20);
       return lines.slice(startIndex).join('\n');
     } catch (error) {
-      console.error('Failed to read prompt log:', error);
+      // Error logging temporarily removed
       return '读取日志文件失败';
     }
   }

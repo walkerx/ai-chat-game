@@ -16,7 +16,7 @@ export default function CharactersPage() {
         setLoading(false);
       })
       .catch(err => {
-        console.error('Failed to load characters:', err);
+        // Error logging temporarily removed
         setLoading(false);
       });
   }, []);

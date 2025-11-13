@@ -17,10 +17,14 @@ describe('CCV3ChatService - Lorebook Integration', () => {
     jest.clearAllMocks();
 
     // Get mock instances
-    const { getGameEngine } = require('@/lib/game-engine');
     const { getCCV3CharacterService } = require('@/lib/ccv3-character-service');
 
-    mockGameEngine = getGameEngine();
+    // GameEngine removed - mock game engine functionality if needed
+    mockGameEngine = {
+      getSession: jest.fn(),
+      saveSession: jest.fn(),
+      processTurn: jest.fn(),
+    };
     mockCharacterService = getCCV3CharacterService();
 
     // Setup common mock implementations

@@ -38,7 +38,7 @@ export interface RenderResult {
 }
 
 export interface AIConfig {
-  provider: 'openai' | 'anthropic';
+  provider: 'openai';
   model: string;
   temperature: number;
   maxTokens: number;
@@ -503,8 +503,7 @@ export class CCV3TemplateEngine {
     userMessage: string
   ): Promise<ProcessMessageResult> {
     try {
-      // Use console for logging since PromptLogger doesn't have debug/log methods
-      console.debug({ sessionId }, 'Processing message with AI');
+      // Logging temporarily removed - consider using structured logger
 
       // Step 1: Get session
       const sessionResult = await this.conversationManagerInstance.getSession(sessionId);
@@ -583,11 +582,7 @@ export class CCV3TemplateEngine {
         }
       };
 
-      console.debug({
-        sessionId,
-        messageCount: session.messages.length + 1,
-        lorebookCount: lorebookResult.entries.length
-      }, 'Composed prompt for AI');
+      // Debug logging temporarily removed
 
       return {
         success: true,
@@ -595,7 +590,7 @@ export class CCV3TemplateEngine {
       };
 
     } catch (error) {
-      console.error({ sessionId, error }, 'Failed to process message');
+      // Error logging temporarily removed - consider using structured logger
 
       if (error instanceof TemplateEngineError) {
         return {

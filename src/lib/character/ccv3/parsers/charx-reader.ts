@@ -217,7 +217,7 @@ export class CHARXReader {
           assetPaths.push(path);
         } catch (error) {
           // Skip invalid assets but continue processing
-          console.warn(`Failed to extract asset ${path}:`, error);
+          // Console removed: console.warn(`Failed to extract asset ${path}:`, error);
         }
       }
     }

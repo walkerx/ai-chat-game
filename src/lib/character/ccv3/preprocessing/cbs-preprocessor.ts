@@ -343,7 +343,7 @@ export class CBSPreprocessor {
       try {
         // Validate parameters if validator exists
         if (conversion.validator && !conversion.validator(params)) {
-          console.warn(`Invalid parameters for ${conversionName}: ${params}`);
+          // Console removed: console.warn(`Invalid parameters for ${conversionName}: ${params}`);
           return match; // Keep original if invalid
         }
 

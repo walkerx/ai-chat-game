@@ -300,7 +300,7 @@ export class CCV3PromptRenderer {
       } catch (templateError) {
         // If Jinja2 fails, use template as-is
         rendered = preprocessed.template;
-        console.warn('Template rendering failed, using preprocessed template:', templateError);
+        // Warning temporarily removed - template rendering failed
       }
 
       const templateRenderingTime = performance.now() - templateRenderingStart;

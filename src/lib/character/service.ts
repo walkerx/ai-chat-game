@@ -92,7 +92,7 @@ export class CharacterService {
           }
         } catch (error) {
           // Skip characters that fail to load
-          console.warn(`Failed to load character ${character.id}:`, error);
+          // Console removed: console.warn(`Failed to load character ${character.id}:`, error);
         }
       }
 

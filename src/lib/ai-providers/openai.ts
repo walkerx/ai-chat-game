@@ -60,7 +60,7 @@ export class OpenAIProvider extends BaseAIProvider {
 
       // 异步记录日志，不阻塞响应
       promptLogger.logPrompt(logEntry).catch(err => {
-        console.error('Failed to log prompt:', err);
+        // Error logging temporarily removed
       });
 
       return {

@@ -395,7 +395,7 @@ export class CBSPostprocessor {
         return selected;
       } catch (error) {
         this.recordExecution('random:error');
-        console.error('CBS Random function error:', error);
+        // Console removed: console.error('CBS Random function error:', error);
         return match;
       }
     });
@@ -449,7 +449,7 @@ export class CBSPostprocessor {
         return selected;
       } catch (error) {
         this.recordExecution('pick:error');
-        console.error('CBS Pick function error:', error);
+        // Console removed: console.error('CBS Pick function error:', error);
         return match;
       }
     });
@@ -479,7 +479,7 @@ export class CBSPostprocessor {
       } catch (error) {
         this.recordExecution('roll:error');
         this.stats.errors++;
-        console.error('CBS Roll function error:', error);
+        // Console removed: console.error('CBS Roll function error:', error);
         return '1';
       }
     });
