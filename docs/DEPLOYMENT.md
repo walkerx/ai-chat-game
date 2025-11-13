@@ -212,7 +212,6 @@ module.exports = nextConfig
 ### 3. 监控和日志
 集成监控工具：
 - **Vercel Analytics**: 性能监控
-- **Sentry**: 错误追踪
 - **LogRocket**: 用户会话回放
 
 ## 数据库配置（生产环境）
@@ -288,12 +287,6 @@ export default function RootLayout({ children }) {
     </html>
   )
 }
-```
-
-### 错误追踪 (Sentry)
-```bash
-npm install @sentry/nextjs
-npx @sentry/wizard -i nextjs
 ```
 
 ## 常见部署问题

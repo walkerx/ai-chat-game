@@ -36,5 +36,3 @@ next-env.d.ts
 .playwright-mcp
 
 logs
-# Sentry Config File
-.env.sentry-build-plugin

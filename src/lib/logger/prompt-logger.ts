@@ -5,7 +5,6 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import * as Sentry from '@sentry/nextjs';
 
 export interface PromptLogEntry {
   timestamp: string;
@@ -40,32 +39,18 @@ export class PromptLogger {
       const logLine = this.formatLogEntry(entry);
       await fs.promises.appendFile(this.logFilePath, logLine + '\n', 'utf8');
 
-      // 同时发送到Sentry
-      Sentry.logger.info(
+      console.log(
         `AI ${entry.provider} - ${entry.model} (${entry.response?.usage?.total_tokens || 0} tokens)`,
         {
           sessionId: entry.sessionId,
           messageId: entry.messageId,
           model: entry.model,
           tokenCount: entry.response?.usage?.total_tokens || 0,
-          request: {
-            model: entry.request.model,
-            messagesCount: entry.request.messages?.length || 0,
-            temperature: entry.request.temperature,
-          },
-          response: {
-            hasUsage: !!entry.response?.usage,
-            finishReason: entry.response?.choices?.[0]?.finish_reason,
-          }
         }
       );
 
     } catch (error) {
       console.error('Failed to write prompt log:', error);
-      // 将错误发送到Sentry
-      Sentry.captureException(error, {
-        extra: { sessionId: entry.sessionId, messageId: entry.messageId }
-      });
     }
   }
 
@@ -77,9 +62,9 @@ export class PromptLogger {
       const logLines = entries.map(entry => this.formatLogEntry(entry)).join('\n') + '\n';
       await fs.promises.appendFile(this.logFilePath, logLines, 'utf8');
 
-      // 批量发送到Sentry
+      // 批量记录到控制台
       entries.forEach(entry => {
-        Sentry.logger.info(
+        console.log(
           `AI ${entry.provider} - ${entry.model} (${entry.response?.usage?.total_tokens || 0} tokens)`,
           {
             sessionId: entry.sessionId,
@@ -92,7 +77,6 @@ export class PromptLogger {
 
     } catch (error) {
       console.error('Failed to write prompt logs:', error);
-      Sentry.captureException(error);
     }
   }
 
