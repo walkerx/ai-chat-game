@@ -17,8 +17,17 @@
  * 3. Postprocessing Layer - CBSPostprocessor executes functions
  */
 
-import type { CCV3CharacterCard } from '../ccv3-types';
-import type { RenderContext } from '../renderer';
+import type { CCV3CharacterCard } from '../types/ccv3-types';
+
+// Define RenderContext locally since it's not available from renderer
+export interface RenderContext {
+  turnCount: number;
+  user?: {
+    name: string;
+    [key: string]: any;
+  };
+  [key: string]: any;
+}
 
 // ========================================
 // Types and Interfaces

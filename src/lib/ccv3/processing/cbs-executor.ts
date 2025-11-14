@@ -18,8 +18,7 @@
  * 3. Postprocessing Layer - This file executes functions
  */
 
-import type { RenderContext } from '../renderer';
-import type { CBSContext } from '../preprocessing/cbs-preprocessor';
+import type { CBSContext, RenderContext } from './cbs-preprocessor';
 
 // ========================================
 // Error Types

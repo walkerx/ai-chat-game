@@ -11,20 +11,9 @@
  */
 
 import type { LorebookEntry } from '../lorebook';
-import { DecoratorParser } from './decorator-parser';
+import { DecoratorParser, type ParsedDecorator, type LorebookDecorator, type DecoratedLorebookEntry } from './decorator-parser';
 import { DecoratorEvaluator, type EvaluationResult } from './decorator-evaluator';
 import { LorebookIndexer } from './lorebook-indexer';
-
-export interface DecoratedLorebookEntry extends LorebookEntry {
-  _parsedDecorators?: ParsedDecorator[];
-  _cleanContent?: string;
-}
-
-export interface LorebookDecorator {
-  name: string;
-  value?: string;
-  lineNumber: number;
-}
 
 export interface MatchingContext {
   turnCount: number;
@@ -39,14 +28,7 @@ export interface MatchingContext {
   maxEntriesToScan?: number;
 }
 
-export interface ParsedDecorator extends LorebookDecorator {
-  name: string;
-  value?: string;
-  lineNumber: number;
-  rawValue?: string;
-  numericValue?: number;
-  booleanValue?: boolean;
-}
+// ParsedDecorator is imported from decorator-parser.ts to avoid duplication
 
 /**
  * Decorator Preprocessor

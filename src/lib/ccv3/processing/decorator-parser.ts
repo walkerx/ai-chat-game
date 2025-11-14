@@ -6,7 +6,18 @@
  */
 
 import type { LorebookEntry } from '../lorebook';
-import type { LorebookDecorator, DecoratedLorebookEntry } from './decorator-preprocessor';
+
+// Define interfaces locally to avoid circular imports
+export interface LorebookDecorator {
+  name: string;
+  value?: string;
+  lineNumber: number;
+}
+
+export interface DecoratedLorebookEntry extends LorebookEntry {
+  _parsedDecorators?: ParsedDecorator[];
+  _cleanContent?: string;
+}
 
 export interface ParsedDecorator extends LorebookDecorator {
   name: string;
