@@ -1,13 +1,12 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { ChatMessage } from '@/lib/conversation/types';
 
 export default function ChatPage() {
   const params = useParams();
-  const router = useRouter();
   const characterId = params?.id as string;
 
   const [sessionId, setSessionId] = useState<string | null>(null);

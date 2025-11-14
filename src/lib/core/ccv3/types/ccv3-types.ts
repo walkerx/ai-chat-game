@@ -3,8 +3,6 @@
  * Character Card V3 native system for conversational AI
  */
 
-import { z } from 'zod';
-
 // =============================================================================
 // Core Character Types
 // =============================================================================
@@ -257,6 +255,7 @@ export interface CharacterDetail {
 
 /**
  * Conversation summary for listing
+ * @deprecated Use ConversationSummary from '@/lib/conversation' instead
  */
 export interface ConversationSummary {
   id: string;

@@ -3,15 +3,15 @@
  * Session persistence and management using in-memory storage
  */
 
-import { CCV3Session, ChatMessage, LorebookContext, SessionMetadata, ServiceResponse, CreateSessionRequest, LorebookEntry } from './types';
+import { CCV3Session, ChatMessage, LorebookContext, SessionMetadata, ServiceResponse, CreateSessionRequest, LorebookEntry } from '../types';
 import { ccv3SessionSchema } from '@/lib/character/schemas';
 import { CCV3PromptRenderer, type RenderContext, type RenderOptions } from '@/lib/character/ccv3/renderer';
 import { createLorebookUpdater } from '@/lib/character/ccv3/lorebook';
 import { CharacterService } from '@/lib/character/service';
 import { AIProviderFactory } from '@/lib/ai-providers/factory';
-import { MessageService } from './message-service';
-import { LorebookService } from './lorebook-service';
-import { PerformanceMonitor } from './performance-monitor';
+import { MessageService } from '../services/messaging';
+import { LorebookService } from '../services/messaging';
+import { PerformanceMonitor } from '../utils';
 
 /**
  * Session Manager for CCV3 native session handling

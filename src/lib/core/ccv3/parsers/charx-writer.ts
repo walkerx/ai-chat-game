@@ -372,8 +372,8 @@ export class CHARXWriter {
         continue;
       }
 
-      // TODO: Implement size optimization logic
-      // For now, just pass through
+      // TODO: Implement size optimization logic for asset compression
+      // Current implementation passes through without optimization
       optimized.push(asset);
     }
 

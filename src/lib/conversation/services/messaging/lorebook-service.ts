@@ -3,7 +3,7 @@
  * Lorebook处理服务 - 封装Lorebook相关逻辑
  */
 
-import { LorebookContext, LorebookEntry } from './types';
+import { LorebookContext, LorebookEntry } from '../../types/types';
 
 export class LorebookService {
   /**

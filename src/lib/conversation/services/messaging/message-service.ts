@@ -3,7 +3,7 @@
  * 消息处理服务 - 封装消息相关逻辑
  */
 
-import { ChatMessage } from './types';
+import { ChatMessage } from '../../types/types';
 
 export class MessageService {
   /**

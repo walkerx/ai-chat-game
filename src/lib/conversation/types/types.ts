@@ -132,7 +132,9 @@ export type CCV3ErrorCode =
   | 'GET_HISTORY_FAILED'
   | 'SESSION_RECOVERY_FAILED'
   | 'VALIDATION_FAILED'
-  | 'VALIDATION_ERROR';
+  | 'VALIDATION_ERROR'
+  | 'INTERNAL_ERROR'
+  | 'TEMPLATE_ERROR';
 
 export interface CCV3Error {
   code: CCV3ErrorCode;

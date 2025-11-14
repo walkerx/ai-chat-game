@@ -9,7 +9,6 @@
  * - Proper dependency injection
  */
 
-import { z } from 'zod';
 import { LorebookEntry, MatchingContext, LorebookUpdater, createLorebookUpdater } from './lorebook';
 import { ChatMessage } from '@/lib/conversation/types';
 import { AIProviderFactory } from '@/lib/ai-providers/factory';

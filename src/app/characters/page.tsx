@@ -15,7 +15,7 @@ export default function CharactersPage() {
         setCharacters(data.characters || []);
         setLoading(false);
       })
-      .catch(err => {
+      .catch(() => {
         // Error logging temporarily removed
         setLoading(false);
       });
