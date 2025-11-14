@@ -16,7 +16,7 @@ import { SessionMaintenanceService } from '../services/maintenance';
 
 // Import Context layer components
 import { ContextManager } from '@/lib/context';
-import { CCV3CoreEngine } from '@/lib/core/ccv3';
+import { CCV3CoreEngine } from '@/lib/ccv3';
 
 /**
  * Refactored Conversation Manager - Orchestrates specialized services

@@ -3,7 +3,6 @@
  * Base character types and interfaces
  */
 
-import { z } from 'zod';
 
 // =============================================================================
 // Core Character Types

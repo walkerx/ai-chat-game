@@ -8,7 +8,7 @@
 
 import { CCV3Session, ChatMessage, ServiceResponse } from '../../types';
 import { IContextManager, IDynamicContext, CreateContextRequest, ContextUpdates } from '@/lib/context';
-import { CCV3CoreEngine, ParsedCharacter } from '@/lib/core/ccv3';
+import { CCV3CoreEngine, ParsedCharacter } from '@/lib/ccv3';
 import { AIProviderFactory } from '@/lib/ai-providers/factory';
 import { IChatMessage, ICharacter } from '@/lib/shared';
 import { MessageFactory } from './message-service-factory';
